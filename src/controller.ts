@@ -1,6 +1,6 @@
 import { clamber, findCorner, ledge, mantleTime } from './ledge.ts'
 export type Point = { x: number; y: number }
-export type Surface = { left: number; right: number; top: number }
+export type Surface = { left: number; right: number; top: number; bottom?: number }
 export type World = {
   width: number
   height: number
@@ -370,11 +370,13 @@ export class Controller {
   }
   private startCast(w: World, soar: boolean) {
     if (soar) {
-      // The needle point meets the nearest marked underside or the document origin.
+      // One-way platforms are permeable on a jump, but catch the upward needle.
+      // Explicit ceiling coordinates already represent the underside.
       let ceiling = 0
-      for (const surface of w.ceilings ?? []) {
-        if (this.x >= surface.left && this.x <= surface.right && surface.top <= this.y - soarReach)
-          ceiling = Math.max(ceiling, surface.top)
+      for (const surface of [...w.platforms, ...(w.ceilings ?? [])]) {
+        const underside = surface.bottom ?? surface.top
+        if (this.x >= surface.left && this.x <= surface.right && underside <= this.y - soarReach)
+          ceiling = Math.max(ceiling, underside)
       }
       const startY = this.y - 54
       const hitAt = throwAt + (startY - ceiling) / needleSpeed

@@ -4,7 +4,9 @@
 
 ## Play
 
-Choose **Play on this page** and press **J** to knock letters out of the headline. Move with **A** and **D**, jump with **Space**, dash with **K**, and use **E** for Clawline. Click Hornet for settings and the full controls. On the homepage, **R** restores the page and **Esc** ends the session. The homepage also has basic touch controls.
+Hornet floats onto the center platform automatically. Move with **A** and **D**, jump with **Space**, slash with **J**, dash with **K**, and use **E** for Clawline. Click Hornet for settings. Press **R** or click **Reset** to repair the page and replay her entrance. The controls, bookmarklet and embed dialogs pause the action.
+
+Try dropping through the center platform with **Down + Space**. Once you land, hold **Down** and press **E** to catch the underside with Silk Soar. Move into a clear lane to reach the top of the page. On a touch screen, the **Silk** button serves as **E**.
 
 ## Bookmarklet
 
@@ -16,7 +18,7 @@ The [bookmarklet](demo/home.ts) loads the [standalone script](https://jakiestfu.
 
 ## Encyclopedia demo
 
-In the encyclopedia, let Hornet float to the bottom of the page. Hold S and press E to return to the top. After she lands on the title underline, run left and press J near the heading. The needle knocks individual letters loose. Chip away at the moth picture with repeated strikes. Aim for the remaining pieces as holes appear. Jump and slash down to cut through the line and bounce. Press R or **Restore page** to repair the page.
+In the [encyclopedia](article.html), let Hornet float to the bottom. To soar all the way back up, move into a clear margin first. Try bouncing off a heading, slashing its letters or chipping away at the moth image. Press **R** or **Restore page** to repair the article.
 
 [Buy Silksong on Steam](https://store.steampowered.com/app/1030300/Hollow_Knight_Silksong/) or [visit Team Cherry](https://www.teamcherry.com.au/). All Silksong material © Team Cherry. This is an unofficial fan project with no affiliation or endorsement.
 
@@ -112,7 +114,7 @@ hero.vitals = { masks: 2, maxMasks: 5, silk: 9 }
 
 With counters attached, the move requires 9 silk. The `bindBurst` action spends that silk and restores up to 3 masks. Removing the supporting platform before the burst cancels the charge. The host owns damage and refills. See [Fast Bind verification](SOURCES.md#fast-bind) for timing and audio details.
 
-Hold toward an exposed ledge while airborne to catch the lip and vault onto it. Jump during the pull to cancel into a normal jump. Clawline can catch a corner in front of Hornet close to needle height. Silk Soar targets the nearest marked ceiling or the very top of the document. Hornet waits for the needle to hit before moving and pauses briefly at the top. For white backgrounds the encyclopedia sets `--silk-thread-filter: brightness(0.26)` on the character to make the supplied silk visible.
+Hold toward an exposed ledge while airborne to catch the lip and vault onto it. Jump during the pull to cancel into a normal jump. Clawline can catch a corner in front of Hornet close to needle height. Silk Soar catches the closest overhead platform or marked ceiling directly above Hornet. A clear path takes her to the top of the document. The charge and throw sounds stop on contact so the needle impact rings out. Hornet waits for the needle to hit before moving and pauses briefly at the top. For white backgrounds the encyclopedia sets `--silk-thread-filter: brightness(0.26)` on the character to make the supplied silk visible.
 
 Tap dash in midair to roll. For repeated jumps on the same wall, hold toward it. Steering back unlocks control after 100 ms. With neutral input the kick travels farther. Hunter strikes alternate, and a follow-up press shortly before cooldown ends must stay held until it can fire.
 
@@ -120,7 +122,7 @@ Running into an edge starts one short scramble. Push into either edge while fall
 
 Use HTTPS or localhost for gamepads. Press a button to expose the controller to the browser. The game uses the first connected standard-mapped pad. A cross-origin iframe may need gamepad permission. Gamepad support was exercised with a simulated pad in Chromium.
 
-Hunter dives diagonally forward. A downward hit on an image or breakable border rebounds and restores the double jump and air dash. A miss has a separate recovery. The embed emits `silk-strike` repeatedly during the active part of the attack with viewport coordinates `x` and `y` and document coordinates `pageX` and `pageY` in CSS pixels. The host decides which objects can be hit. Call `event.detail.bounce()` on a downward hit. Listen for `silk-action` to respond once per action. `element.reset()` replays the entrance. `element.input('jump', true)` and `element.input('jump', false)` drive actions from custom controls.
+Hunter dives diagonally forward. The first letter, solid platform, intact image fragment or breakable border the needle touches triggers one rebound and restores the double jump and air dash. A miss has a separate recovery. The embed emits `silk-strike` repeatedly during the active part of the attack with viewport coordinates `x` and `y` and document coordinates `pageX` and `pageY` in CSS pixels. The host decides which objects can be hit. Call `event.detail.bounce()` on a downward hit. Listen for `silk-action` to respond once per action. `element.reset()` replays the entrance. `element.input('jump', true)` and `element.input('jump', false)` drive actions from custom controls.
 
 ## Sound
 
@@ -191,4 +193,4 @@ The [Pages workflow](.github/workflows/pages.yml) tests pushes to main and deplo
 
 ## License and credits
 
-The original project code is [MIT licensed](LICENSE). The license covers code only. The Hornet character, game artwork and audio belong to Team Cherry. The homepage illustration adapts the supplied sprite references. See [SOURCES.md](SOURCES.md) for the origins and limitations of the animation data, audio and movement references. The project includes [Anton](demo/fonts/anton-OFL.txt) and [DM Sans](demo/fonts/dm-sans-OFL.txt) under the SIL Open Font License and bundles [fflate](https://github.com/101arrowz/fflate) under MIT.
+The original project code is [MIT licensed](LICENSE). The license covers code only. The Hornet character, game artwork and audio belong to Team Cherry. The cavern and ledge illustrations were generated for this project. See [SOURCES.md](SOURCES.md) for the origins and limitations of the animation data, audio and movement references. The project uses [Cinzel](demo/fonts/cinzel-OFL.txt) and [DM Sans](demo/fonts/dm-sans-OFL.txt) under the SIL Open Font License and bundles [fflate](https://github.com/101arrowz/fflate) under MIT.

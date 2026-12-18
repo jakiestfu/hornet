@@ -5,14 +5,16 @@ import type { Action } from '../src/controller'
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const gameURL = 'https://jakiestfu.github.io/hornet/dist/hornet.js'
 const bookmark = get<HTMLAnchorElement>('bookmark')
-const play = get<HTMLButtonElement>('play')
+const game = document.createElement('hornet-character') as HornetCharacter
+game.setAttribute('playground', 'main')
+document.body.append(game)
 const controls = get<HTMLDialogElement>('moves')
-let game: HornetCharacter | undefined
 let timeout = 0
 function notice(text: string) {
-  get('notice').textContent = text
+  const target = document.querySelector<HTMLElement>('dialog[open] [role=status]') ?? get('notice')
+  target.textContent = text
   clearTimeout(timeout)
-  timeout = window.setTimeout(() => (get('notice').textContent = ''), 2700)
+  timeout = window.setTimeout(() => (target.textContent = ''), 2700)
 }
 
 // Keep the saved URL independent of the target site's paths and any page scripts.
@@ -49,101 +51,66 @@ for (const row of bindings) {
   const tr = document.querySelector('tbody')!.insertRow()
   for (const cell of row) tr.insertCell().textContent = cell || '—'
 }
-for (const el of document.querySelectorAll<HTMLButtonElement>('[data-controls]')) {
-  el.onclick = () => {
-    if (game) game.paused = true
-    controls.showModal()
-  }
-}
-controls.onclose = () => {
-  if (game) game.paused = false
-  if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur()
-}
 
-function reset() {
-  if (!game) return
-  game.restore()
-  game.reset()
-  const box = get('target').getBoundingClientRect()
-  // Put the first slash within reach of the headline. The rest of the page
-  // stays open below it, including drop-throughs and the image.
-  game.player.entering = false
-  game.player.x = Math.min(box.right + 16, innerWidth - 25) / game.scale
-  game.player.face = -1
-  get('reset').blur()
+const dialogs = [controls, get<HTMLDialogElement>('install'), get<HTMLDialogElement>('embed')]
+function show(dialog: HTMLDialogElement) {
+  game.paused = true
+  game.sounds.stop()
+  dialog.showModal()
 }
-function exit() {
-  game?.remove()
-  game = undefined
-  get('session').hidden = get('touch').hidden = true
-  play.querySelector('span')!.textContent = 'Play on this page'
-  window.scrollTo(0, 0)
+for (const button of document.querySelectorAll<HTMLButtonElement>('[data-dialog]')) {
+  button.onclick = () => show(get<HTMLDialogElement>(button.dataset.dialog!))
 }
-async function toggle() {
-  if (game) return exit()
-  if (play.disabled) return
-  play.blur()
-  play.disabled = true
-  const label = play.querySelector('span')!
-  label.textContent = 'Loading…'
-  try {
-    if (!customElements.get('hornet-character')) {
-      await new Promise<void>((resolve, reject) => {
-        const script = document.createElement('script')
-        script.src = 'dist/hornet.js'
-        script.onload = () => resolve()
-        script.onerror = reject
-        document.head.append(script)
-      })
-    }
-    game = document.createElement('hornet-character') as HornetCharacter
-    game.setAttribute('playground', 'main')
-    game.size = 0.84
-    document.body.append(game)
-    game.sounds.unlock()
-    reset()
-    label.textContent = 'Stop playing'
-    get('session').hidden = get('touch').hidden = false
-  } catch {
-    exit()
-    notice('Unable to load Hornet. Please try again.')
-  } finally {
-    play.disabled = false
+for (const dialog of dialogs) {
+  dialog.addEventListener('click', (e) => {
+    if (e.target !== dialog) return
+    const r = dialog.getBoundingClientRect()
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
+      dialog.close()
+  })
+  dialog.onclose = () => {
+    game.paused = dialogs.some((other) => other.open)
+    if (location.hash === '#' + dialog.id)
+      history.replaceState(null, '', location.pathname + location.search)
+    if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur()
   }
 }
-play.onclick = toggle
+function openHash() {
+  const requested = dialogs.find((dialog) => location.hash === '#' + dialog.id)
+  if (requested && !requested.open) show(requested)
+}
+openHash()
+window.addEventListener('hashchange', openHash)
+
 bookmark.onclick = (event) => {
   event.preventDefault()
-  void toggle()
+  document.querySelector<HTMLButtonElement>('[data-copy="bookmark"]')!.click()
+}
+function reset() {
+  game.restore()
+  game.reset()
+  get('reset').blur()
 }
 get('reset').onclick = reset
-get('exit').onclick = exit
 window.addEventListener('keydown', (event) => {
   if (
-    !game ||
-    game.paused ||
-    event.defaultPrevented ||
-    event.metaKey ||
-    event.ctrlKey ||
-    event.altKey ||
-    event.repeat
+    event.code === 'KeyR' &&
+    !game.paused &&
+    !event.defaultPrevented &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.altKey &&
+    !event.repeat
   )
-    return
-  if (event.code === 'Escape') exit()
-  if (event.code === 'KeyR') reset()
+    reset()
 })
 for (const button of document.querySelectorAll<HTMLButtonElement>('[data-action]')) {
   const action = button.dataset.action as Action
   button.onpointerdown = (e) => {
     e.preventDefault()
     button.setPointerCapture(e.pointerId)
-    game?.input(action, true)
+    game.input(action, true)
   }
-  button.onlostpointercapture = () => game?.input(action, false)
+  button.onlostpointercapture = () => game.input(action, false)
   button.oncontextmenu = (e) => e.preventDefault()
-}
-for (const link of document.querySelectorAll('a[href="#install"],a[href="#top"]')) {
-  link.addEventListener('click', () => {
-    if (game) exit()
-  })
 }

@@ -1,21 +1,145 @@
 import { test, expect } from '@playwright/test'
 
-test('play from the homepage, strike the title, restore and exit', async ({ page }) => {
+// These scenarios drive keyboard input. Keep live hardware from steering the actor.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [] }),
+  )
+})
+
+test('Hornet floats onto the centered platform without a click, and restarts there', async ({
+  page,
+}) => {
   await page.goto('/')
-  await page.locator('nav [data-controls]').click()
-  await expect(page.locator('#moves')).toContainText('Silk Soar')
-  await page.keyboard.press('Escape')
-  await page.locator('#play').click()
-  await page.waitForFunction(() => document.querySelector('hornet-character')?.player.grounded)
-  await page.keyboard.press('j')
+  const state = () =>
+    page.evaluate(() => {
+      const game = document.querySelector('hornet-character')
+      return {
+        x: game.player.x * game.scale,
+        y: game.player.y * game.scale,
+        floating: game.player.floating,
+      }
+    })
+  expect((await state()).floating).toBe(true)
+  await page.waitForFunction(() => document.querySelector('hornet-character').player.grounded)
+  const ledge = await page.locator('.start').boundingBox()
+  const landed = await state()
+  expect(landed.y).toBeCloseTo(ledge.y, 1)
+  expect(landed.x).toBeCloseTo(ledge.x + ledge.width / 2, 1)
+  await page.keyboard.down('d')
+  await page.waitForFunction(() => document.querySelector('hornet-character').player.vx > 0)
+  await page.keyboard.up('d')
+  await page.locator('#reset').click()
+  expect((await state()).floating).toBe(true)
+  await page.waitForFunction(() => document.querySelector('hornet-character').player.grounded)
+  expect(await state()).toEqual(landed)
+})
+
+test('Silk Soar latches to the underside from below, then clears the ledge on an open path', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.waitForFunction(() => document.querySelector('hornet-character').player.grounded)
+  await page.evaluate(() => {
+    window.game = document.querySelector('hornet-character')
+    window.tips = []
+    window.audioAtContact = []
+    const bank = game.sounds
+    window.cueName = (node) => [...bank.buffers].find(([, buffer]) => buffer === node.buffer)?.[0]
+    window.stopped = []
+    const stop = AudioBufferSourceNode.prototype.stop
+    AudioBufferSourceNode.prototype.stop = function (...args) {
+      stopped.push(cueName(this))
+      return stop.apply(this, args)
+    }
+    game.addEventListener('silk-action', ({ detail }) => {
+      if (detail.action === 'soarHit') {
+        tips.push(game.player.cast.tip.y * game.scale)
+        audioAtContact.push(
+          [...bank.active].map(cueName).filter((k) => k?.startsWith('hornet_superjump')),
+        )
+      }
+    })
+  })
+  const ledge = await page.locator('.start').boundingBox()
+  await page.keyboard.down('s')
+  await page.keyboard.press('Space')
+  await page.waitForFunction(() => game.player.grounded && game.player.y === game.world.height)
+  await page.keyboard.press('e')
+  await page.waitForFunction(() => game.player.cast?.kind === 'soar', null, { timeout: 1500 })
+  await page.keyboard.up('s')
+  await page.waitForFunction(() => tips.length === 1)
+  expect(await page.evaluate(() => tips[0])).toBeCloseTo(ledge.y + ledge.height, 1)
+  await page.waitForFunction(() => game.player.grounded)
+  await page.evaluate(() => {
+    game.player.x = 30
+  })
+  await page.keyboard.down('s')
+  await page.keyboard.press('e')
+  await page.waitForFunction(() => game.player.cast?.kind === 'soar', null, { timeout: 1500 })
+  await page.keyboard.up('s')
+  await page.waitForFunction(() => tips.length === 2)
+  expect(await page.evaluate(() => tips[1])).toBe(0)
+  expect(await page.evaluate(() => audioAtContact)).toEqual([
+    ['hornet_superjump_pt_5_needle_impact_2d'],
+    ['hornet_superjump_pt_5_needle_impact_2d'],
+  ])
+  expect(await page.evaluate(() => stopped)).toContain('hornet_superjump_pt_4_throw')
+})
+
+test('a dive stops at the first letter, plays one tink and bounces once', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(async () => {
+    await document.fonts.ready
+    const game = document.querySelector('hornet-character')
+    game.shake.mode = 'off'
+    const word = document.querySelector('#headline > span')
+    const rect = word.getBoundingClientRect()
+    window.events = []
+    game.addEventListener('silk-action', ({ detail }) => {
+      events.push(detail.action)
+      if (detail.action === 'pogo') {
+        const contact = game.runtime.paint.contact
+        window.hitY = (contact.y + [35.5, 21.5, 14.5, 14.75][contact.frame]) * game.scale
+      }
+    })
+    Object.assign(game.player, {
+      entering: false,
+      floating: false,
+      grounded: false,
+      x: (rect.left + rect.width * 0.5) / game.scale - 70,
+      y: rect.top / game.scale - 60,
+      vy: 0,
+      face: 1,
+    })
+    game.input('down', true)
+    game.input('attack', true)
+  })
   const hidden = page.locator('#headline span[style*="visibility: hidden"]')
-  await expect(hidden.first()).toBeAttached()
+  await page.waitForFunction(() => events.includes('pogo'), null, { timeout: 3000 })
+  await expect(hidden).toHaveCount(1)
+  expect(
+    await page.evaluate(() => events.filter((e) => ['letter', 'break', 'pogo'].includes(e))),
+  ).toEqual(['letter', 'pogo'])
+  expect(await page.evaluate(() => hitY)).toBeCloseTo(
+    await hidden.evaluate((el) => el.getBoundingClientRect().top),
+    1,
+  )
   await page.keyboard.press('r')
   await expect(hidden).toHaveCount(0)
-  await page.keyboard.press('Escape')
-  await expect(page.locator('hornet-character')).toHaveCount(0)
-  await expect(page.locator('#play')).toHaveText('Play on this page')
-  await expect(page.locator('#headline')).toContainText('websites.')
+})
+
+test('guide dialogs pause the game, support deep links and resume on close', async ({ page }) => {
+  await page.goto('/#install')
+  await expect(page.locator('#install')).toBeVisible()
+  for (const id of ['install', 'embed', 'moves']) {
+    if (id !== 'install') await page.locator('[data-dialog="' + id + '"]').click()
+    await expect(page.locator('#' + id)).toBeVisible()
+    await expect(page.locator('hornet-character')).toHaveJSProperty('paused', true)
+    await page.keyboard.press('Escape')
+    await expect(page.locator('hornet-character')).toHaveJSProperty('paused', false)
+  }
+  await expect(page.locator('#moves')).toContainText('Silk Soar')
 })
 test('saved bookmark runs across origins, toggles off and restores original markup', async ({
   page,
@@ -47,20 +171,33 @@ test('saved bookmark runs across origins, toggles off and restores original mark
   await launch()
   await expect(page.locator('hornet-character')).toHaveCount(1)
 })
-test('phone and tablet layouts keep the title and artwork apart', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' })
+
+test('desktop, phone and tablet layouts fit the viewport', async ({ page }) => {
   await page.goto('/')
-  for (const width of [320, 390, 480, 640, 768, 900, 1024]) {
-    await page.setViewportSize({ width, height: 820 })
-    await page.evaluate(() => document.fonts.ready)
-    expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(width)
-    const title = await page.locator('#target').boundingBox()
-    const art = await page.locator('.art').boundingBox()
-    expect(title.x + title.width <= art.x || title.y + title.height <= art.y).toBe(true)
+  await page.evaluate(() => document.fonts.ready)
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [844, 390],
+    [768, 1024],
+    [1280, 720],
+    [1600, 1000],
+  ]) {
+    await page.setViewportSize({ width, height })
+    expect(
+      await page.evaluate(() => [
+        document.documentElement.scrollWidth,
+        document.documentElement.scrollHeight,
+      ]),
+    ).toEqual([width, height])
+    const headline = await page.locator('h1').boundingBox()
+    expect(headline.width).toBeLessThan(width)
+    const ledge = await page.locator('.start').boundingBox()
+    const buttons = await page.locator('.intro .actions').boundingBox()
+    expect(buttons.y + buttons.height).toBeLessThan(ledge.y - 70)
   }
 })
-
-test('touch controls move and attack, then exit removes the overlay', async ({
+test('touch controls can launch a jump and a slash after the automatic landing', async ({
   browser,
   baseURL,
 }) => {
@@ -71,14 +208,55 @@ test('touch controls move and attack, then exit removes the overlay', async ({
   })
   try {
     const page = await context.newPage()
+    await page.addInitScript(() =>
+      Object.defineProperty(navigator, 'getGamepads', { value: () => [] }),
+    )
     await page.goto('/')
-    await page.locator('#play').tap()
-    await page.waitForFunction(() => document.querySelector('hornet-character')?.player.grounded)
+    await page.waitForFunction(() => document.querySelector('hornet-character').player.grounded)
+    await page.evaluate(() => {
+      window.events = []
+      document
+        .querySelector('hornet-character')
+        .addEventListener('silk-action', (e) => events.push(e.detail.action))
+    })
+    await page.locator('[data-action="jump"]').tap()
     await page.locator('[data-action="attack"]').tap()
-    await expect(page.locator('#headline span[style*="visibility: hidden"]').first()).toBeAttached()
-    await page.locator('#exit').tap()
-    await expect(page.locator('#touch')).toBeHidden()
+    await page.waitForFunction(() => events.includes('jump') && events.includes('attack'), null, {
+      timeout: 2000,
+    })
   } finally {
     await context.close()
   }
+})
+
+test('a pogo rebounds from the center stone ledge with the tip at its upper edge', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.waitForFunction(() => document.querySelector('hornet-character').player.grounded)
+  await page.evaluate(() => {
+    const game = document.querySelector('hornet-character')
+    game.shake.mode = 'off'
+    window.bounces = []
+    game.addEventListener('silk-action', ({ detail }) => {
+      if (detail.action !== 'pogo') return
+      const contact = game.runtime.paint.contact
+      bounces.push((contact.y + [35.5, 21.5, 14.5, 14.75][contact.frame]) * game.scale)
+    })
+  })
+  await page.keyboard.down('Space')
+  await page.waitForFunction(
+    () =>
+      document.querySelector('hornet-character').player.jumpAge > 0.08 &&
+      !document.querySelector('hornet-character').player.grounded,
+  )
+  await page.keyboard.up('Space')
+  await page.keyboard.down('s')
+  await page.keyboard.press('j')
+  await page.waitForFunction(() => bounces.length === 1, null, { timeout: 2000 })
+  expect(await page.evaluate(() => bounces[0])).toBeCloseTo(
+    (await page.locator('.start').boundingBox()).y,
+    1,
+  )
+  await page.keyboard.up('s')
 })

@@ -638,7 +638,7 @@ test('only a confirmed hit bounces, a miss falls and has a separate landing reco
   assert.equal(close.m.pose, 'run')
 })
 
-test('a long page entrance passes ledges, then Silk Soar returns to the actual page top', () => {
+test('a long page entrance passes ledges, then Silk Soar catches the nearest overhead platform', () => {
   const w = { ...playground, height: 4200, viewHeight: 700, entryToFloor: true }
   const m = new Controller()
   m.reset(w)
@@ -648,14 +648,35 @@ test('a long page entrance passes ledges, then Silk Soar returns to the actual p
   m.input('clawline', true)
   m.tick(w)
   for (let i = 0; i < 750 && m.cast; i++) {
-    assert.ok(m.cast.tip.y >= 0)
-    if (m.y < w.height) assert.equal(m.cast.tip.y, 0)
+    assert.ok(m.cast.tip.y >= 480)
+    if (m.y < w.height) assert.equal(m.cast.tip.y, 480)
     m.tick(w)
   }
-  assert.equal(m.y, soarReach)
+  assert.equal(m.y, 480 + soarReach)
   assert.equal(m.events.filter((e) => e === 'soarHit').length, 1)
-  for (let i = 0; i < 130; i++) m.tick(w)
-  assert.equal(m.y, 480)
+  for (let i = 0; i < 900 && !m.grounded; i++) m.tick(w)
+  assert.equal(m.y, w.height)
+})
+
+test('Silk Soar checks platform undersides and marked ceilings in the same column', () => {
+  for (const [bottom, expected] of [
+    [548, 548],
+    [210, 300],
+  ]) {
+    const { m, tap, hold } = scene({
+      ...empty,
+      entryToFloor: true,
+      platforms: [
+        { left: 100, right: 590, top: 590 },
+        { left: 510, right: 675, top: bottom - 12, bottom },
+        { left: 300, right: 620, top: 700 },
+      ],
+      ceilings: [{ left: 0, right: 900, top: 300 }],
+    })
+    hold('down')
+    tap('clawline')
+    assert.equal(m.cast.ceiling, expected)
+  }
 })
 
 test('Hunter recovery gates dash, and a released early slash does not auto-repeat', () => {

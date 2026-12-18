@@ -248,6 +248,7 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
       return r.bottom >= 0 && r.top <= innerHeight
     })
     const hits = new Map<HTMLElement, DOMRect>()
+    const distance = (p: Point) => (hit.from ? Math.hypot(p.x - hit.from.x, p.y - hit.from.y) : 0)
     for (const tile of lines) {
       if (broken.has(tile)) continue
       const rect = tile.getBoundingClientRect()
@@ -269,19 +270,11 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
       let point: Point | null = null
       for (const cell of imageState.get(img)!.cells) {
         const p = cellContact(cell, rect, hit)
-        if (p && (!point || p.y < point.y)) point = p
+        if (p && (!point || distance(p) < distance(point))) point = p
       }
       if (point) targets.set(img, { rect, point })
     }
-    const tiles = hits.size
-    let contact: Point | null = null
-    if (hit.dy === 1) {
-      for (const { point } of targets.values()) if (!contact || point.y < contact.y) contact = point
-      for (const rect of hits.values()) {
-        const point = hit.contact(rect)
-        if (point && (!contact || point.y < contact.y)) contact = point
-      }
-    }
+    const tiles = new Set(hits.keys())
     const near = candidates.filter((word) => overlaps(word.getBoundingClientRect(), hit))
     for (const word of near) {
       if (!word.children.length) {
@@ -301,17 +294,40 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
         const rect = glyph.getBoundingClientRect()
         if (overlaps(rect, hit)) hits.set(glyph, rect)
       }
+    // A dive has one contact. Consider letters as well as solid scenery,
+    // and order intersections along the actual tip path, including sideways motion.
+    let contact: Point | null = null
+    if (hit.dy === 1) {
+      let target: HTMLElement | undefined
+      for (const [el, rect] of hits) {
+        const point = hit.contact(rect)
+        if (point && (!contact || distance(point) < distance(contact))) {
+          target = el
+          contact = point
+        }
+      }
+      for (const [img, { point }] of targets) {
+        if (!contact || distance(point) < distance(contact)) {
+          target = img
+          contact = point
+        }
+      }
+      for (const el of hits.keys()) if (el !== target) hits.delete(el)
+      for (const img of targets.keys()) if (img !== target) targets.delete(img)
+    }
+    let letters = 0
     for (const [el, rect] of hits) {
+      if (!tiles.has(el)) letters++
       el.removeAttribute('data-silk-platform')
       knock(el, rect, hit)
     }
     for (const [img, { rect, point }] of targets) shatter(img, rect, hit, point)
-    if (hits.size > tiles) hit.impact('letter', hits.size - tiles)
-    if (tiles || targets.size) {
+    if (letters) hit.impact('letter', letters)
+    if (hits.size > letters || targets.size) {
       hit.impact('break')
-      if (contact) hit.bounce(contact)
       game.refresh()
     }
+    if (contact) hit.bounce(contact)
   }
   function restore() {
     for (const el of inFlight) el.remove()

@@ -85,6 +85,7 @@ export function readArchive(bytes: Uint8Array) {
 export class AudioBank {
   enabled = true
   volume = 0.65
+  private soarCues: (AudioBufferSourceNode | undefined)[] = []
   private glide?: AudioBufferSourceNode
   private bindLoop?: AudioBufferSourceNode
   private context?: AudioContext
@@ -124,7 +125,22 @@ export class AudioBank {
       if (this.unlocking === pending) this.unlocking = undefined
     })
   }
+  private stopSoar() {
+    for (const source of this.soarCues) {
+      // Removing a pending source from active also cancels its unlock callback.
+      if (!source || !this.active.delete(source)) continue
+      source.disconnect()
+      try {
+        source.stop()
+      } catch (error) {
+        // Web Audio rejects stop() before start() when resume is still pending.
+        if (!(error instanceof DOMException && error.name === 'InvalidStateError')) throw error
+      }
+    }
+    this.soarCues = []
+  }
   stop() {
+    this.stopSoar()
     this.stopBindLoop()
     for (const s of this.active) s.disconnect()
     if (this.glide) this.glide.loop = false
@@ -267,6 +283,7 @@ export class AudioBank {
       this.damageGain = this.tinks = 0
       this.damageLevel = undefined
     }
+    if (e === 'soarHit' || e === 'soar') this.stopSoar()
     if (!this.enabled) return
     switch (e) {
       case 'bind':
@@ -317,9 +334,11 @@ export class AudioBank {
         break
       }
       case 'soar':
-        this.play('hornet_superjump_pt_1_into_position')
-        this.play('hornet_superjump_pt_2_charge_2d', 1, 0.13)
-        this.play('hornet_superjump_pt_4_throw', 1, throwAt)
+        this.soarCues = [
+          this.play('hornet_superjump_pt_1_into_position'),
+          this.play('hornet_superjump_pt_2_charge_2d', 1, 0.13),
+          this.play('hornet_superjump_pt_4_throw', 1, throwAt),
+        ]
         break
       case 'soarHit':
         this.play('hornet_superjump_pt_5_needle_impact_2d', 0.7)

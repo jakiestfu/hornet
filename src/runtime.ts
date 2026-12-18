@@ -356,6 +356,7 @@ export class CharacterRuntime {
         left: (r.left + left - dx) / s,
         right: (r.right + left - dx) / s,
         top: ((underside ? r.bottom : r.top) + top - dy) / s,
+        bottom: (r.bottom + top - dy) / s,
       }
     }
     const limit = floor && bounds(floor)
@@ -422,6 +423,30 @@ export class CharacterRuntime {
       oy = scrollY - this.shiftY
     const tip = { x: x * scale - ox, y: y * scale - oy }
     const start = from && { x: from.x * scale - ox, y: from.y * scale - oy }
+    // Stop the swept tip at the first solid ledge. The page adapter can
+    // still resolve closer glyphs, border tiles or shards on this segment.
+    let ledge: Point | null = null
+    if (start && m.diving && tip.y >= start.y) {
+      for (const surface of this.world.platforms) {
+        const p = tipContact(start, tip, {
+          left: surface.left * scale - ox,
+          right: surface.right * scale - ox,
+          top: surface.top * scale - oy,
+          bottom: surface.top * scale - oy,
+        })
+        if (p) {
+          ledge = p
+          Object.assign(tip, p)
+        }
+      }
+    }
+    const bounce = (point?: Point) => {
+      if (!m.diving || !m.strikeActive || m.grounded) return
+      const frame = m.diveFrame
+      m.bounce(point && { x: (point.x + ox) / scale, y: (point.y + oy) / scale })
+      this.paint.contact = { x: m.x, y: m.y, face: m.face, frame }
+      m.x = clamp(m.x, radius, this.world.width - radius)
+    }
     this.element.dispatchEvent(
       new CustomEvent('silk-strike', {
         detail: {
@@ -434,16 +459,11 @@ export class CharacterRuntime {
           dx: m.attackDir.x,
           dy: m.attackDir.y,
           impact: (kind?: Impact, count?: number) => m.impact(kind, count),
-          bounce: (point?: Point) => {
-            if (!m.diving || !m.strikeActive || m.grounded) return
-            const frame = m.diveFrame
-            m.bounce(point && { x: (point.x + ox) / scale, y: (point.y + oy) / scale })
-            this.paint.contact = { x: m.x, y: m.y, face: m.face, frame }
-            m.x = clamp(m.x, radius, this.world.width - radius)
-          },
+          bounce,
         },
       }),
     )
+    if (ledge) bounce(ledge)
   }
   private loop = (now: number) => {
     this.frame = requestAnimationFrame(this.loop)

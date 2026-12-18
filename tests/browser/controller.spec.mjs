@@ -73,6 +73,10 @@ test('the page follows the entrance and soar, and the title border supports a po
   await expect(page.locator('#device')).toContainText('Test pad')
   await page.locator('#close').click()
   await page.waitForFunction(() => !document.querySelector('hornet-character').paused)
+  // Cast in the clear margin to exercise the document-top fallback.
+  await page.evaluate(() => {
+    player.x = 20
+  })
   await page.keyboard.down('s')
   await page.keyboard.press('e')
   await page.waitForFunction(() => player.cast?.kind === 'soar')
@@ -83,6 +87,12 @@ test('the page follows the entrance and soar, and the title border supports a po
   expect(await page.evaluate(() => apexFrames.filter((f) => f.top).length)).toBeGreaterThan(1)
   expect(await page.evaluate(() => apexFrames.some((f) => f.offset > 1))).toBe(true)
   expect(await page.evaluate(() => actions.filter((a) => a === 'soarApex'))).toHaveLength(1)
+  // Re-enter over the title and pogo its thin underline.
+  await page.evaluate(() => {
+    document.querySelector('hornet-character').reset()
+    player.entering = false
+  })
+  await page.waitForFunction(() => player.grounded)
   await page.keyboard.down('Space')
   await page.waitForFunction(() => player.grounded === false && player.jumpAge >= 0.08)
   await page.keyboard.up('Space')
@@ -117,7 +127,8 @@ test('a pogo reaches the image edge, breaks it once and restores the original no
       entering: false,
       floating: false,
       grounded: false,
-      x: (rect.left + rect.width / 2) / game.scale - 70,
+      // Aim beside the caption above the image, where the needle has a clear path.
+      x: (rect.left + 46) / game.scale - 70,
       y: rect.top / game.scale - 60,
       vy: 0,
     })
@@ -230,6 +241,7 @@ test('a gamepad cast from below the fold reaches a marked ceiling', async ({ pag
   const bottom = await page.evaluate(() => {
     const header = document.querySelector('.mast')
     header.setAttribute('data-silk-ceiling', '')
+    player.x = 20
     document.querySelector('hornet-character').refresh()
     pad.connected = true
     pad.buttons[13].pressed = pad.buttons[4].pressed = true
