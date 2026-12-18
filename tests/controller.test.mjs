@@ -740,8 +740,14 @@ test('Silkspeed Anklets affect ground sprint only, default on and persist across
     assert.ok(Math.abs(m.vx - (enabled ? 857.6 : 640)) < 1e-6)
     hold('jump')
     assert.ok(!m.silkspeedActive)
-    tick(20)
-    assert.equal(m.vx, 264)
+    assert.equal(m.vx, 640)
+    tick(45)
+    assert.ok(m.vy < 0)
+    assert.equal(m.vx, 640)
+    tick(36)
+    assert.equal(m.vx, 384)
+    tick(60)
+    assert.equal(m.pose, 'sprint')
     m.reset(world)
     assert.equal(m.silkspeedAnklets, enabled)
   }
@@ -764,4 +770,41 @@ test('anklets spend one silk per six seconds, retaining partial time for under f
     assert.equal(m.vitals.silk, 0)
     assert.equal(m.vx, 640)
   }
+})
+
+test('normal run keeps its speed on takeoff and ground dash jumps carry sprint into the rise', () => {
+  const { m, hold, tick, release } = scene({ ...empty, width: 8000 })
+  hold('right')
+  hold('jump')
+  tick(24)
+  assert.equal(m.vx, 264)
+  release('jump')
+  tick(120)
+  hold('dash')
+  tick(3)
+  hold('jump')
+  release('dash')
+  release('right')
+  tick(24)
+  assert.equal(m.vx, 640)
+  assert.ok(m.vy < 0)
+  tick(40)
+  assert.ok(m.vy > 0 && m.vx > 0 && m.vx < 640)
+  hold('left')
+  assert.equal(m.vx, -264)
+})
+
+test('sprint jump stays buffered for a late jump after leaving a platform', () => {
+  const { m, hold, release, tick } = scene({
+    ...empty,
+    platforms: [{ left: 300, right: 870, top: 240 }],
+  })
+  hold('right')
+  hold('dash')
+  for (let i = 0; m.grounded && i < 100; i++) tick()
+  release('dash')
+  tick(5)
+  hold('jump')
+  assert.equal(m.events.at(-1), 'jump')
+  assert.equal(m.vx, 640)
 })

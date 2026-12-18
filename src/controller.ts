@@ -1,6 +1,12 @@
 import { clamber, findCorner, ledge, mantleTime } from './ledge.ts'
 export type Point = { x: number; y: number }
-export type Surface = { left: number; right: number; top: number; bottom?: number }
+export type Surface = {
+  left: number
+  right: number
+  top: number
+  bottom?: number
+  section?: 'top' | 'bottom'
+}
 export type World = {
   width: number
   height: number
@@ -210,6 +216,10 @@ export class Controller {
   private hangAge = -1
   private attackQueue = 0
   private sprintAirAge = Infinity
+  private sprintLedge = false
+  private sprintJump = 0
+  private sprintCarry = 0
+  private resumeSprint = false
   rollAge = Infinity
   recoveryAge = Infinity
   private groundSprintAge = Infinity
@@ -428,6 +438,9 @@ export class Controller {
   }
   private stopTravel() {
     this.glideRequested = false
+    this.sprintLedge = false
+    this.sprintJump = this.sprintCarry = 0
+    this.resumeSprint = false
     this.rollAge = this.sprintAirAge = this.groundSprintAge = Infinity
     this.soarFallAge = this.recoveryAge = this.bounceAge = Infinity
     this.wallJumpAge = Infinity
@@ -574,8 +587,9 @@ export class Controller {
   }
   private floorAt(w: World, oldY: number) {
     let floor = w.height
-    if (this.vy >= 0 && this.dropTime <= 0 && !this.wall && !(this.entering && w.entryToFloor)) {
+    if (this.vy >= 0 && this.dropTime <= 0 && !this.wall) {
       for (const s of w.platforms) {
+        if (this.entering && w.entryToFloor && !s.section) continue
         if (this.x > s.left - 7 && this.x < s.right + 7 && oldY <= s.top + 0.5 && this.y >= s.top)
           floor = Math.min(floor, s.top)
       }
@@ -726,6 +740,7 @@ export class Controller {
           ? this.doubleBuffer - dt
           : 0
     this.grace = this.grounded ? motion.ledgeSteps * fixed : this.grace - dt
+    if (this.grounded || this.grace <= 0) this.sprintLedge = false
     if (this.mantle) {
       if (p.has('jump')) {
         this.mantle = null
@@ -768,7 +783,24 @@ export class Controller {
       return
     }
     if (this.grounded || this.wall) this.recharge()
-    if (dir && !this.rolling && !this.dashTime && !this.attackTime && this.detach <= 0)
+    // HeroController.ShuttleCockCancel and Move. Held direction overrides
+    // residual velocity, and turning removes it entirely.
+    if (this.sprintJump && this.vy > 0) {
+      this.sprintCarry = this.sprintJump
+      this.sprintJump = 0
+      if (h.has('dash')) this.sprintAirAge = 0
+    }
+    this.sprintCarry *= 1 - 5 * dt
+    if (dir * this.sprintCarry < 0 || Math.abs(this.sprintCarry) < 0.01 * unit) this.sprintCarry = 0
+    if (!h.has('dash') || dir !== this.face) this.resumeSprint = false
+    if (
+      dir &&
+      !this.sprintJump &&
+      !this.rolling &&
+      !this.dashTime &&
+      !this.attackTime &&
+      this.detach <= 0
+    )
       this.face = dir
     const edge = this.edge(w)
     this.awayTime = this.wall && dir === -this.wall ? this.awayTime + dt : 0
@@ -803,7 +835,11 @@ export class Controller {
     const jumpSide =
       this.wall || (!this.grounded && !this.detach && (edge && dir ? edge : near ? this.face : 0))
 
-    if ((this.buffer > 0 || this.doubleBuffer > 0) && !this.dashTime && !this.diving) {
+    if (
+      (this.buffer > 0 || this.doubleBuffer > 0) &&
+      (!this.dashTime || (this.grounded && !this.airDash)) &&
+      !this.diving
+    ) {
       const approaching = (top: number) =>
         this.vy > 0 && this.y <= top && top - this.y <= this.vy * fixed
       const closeToFloor =
@@ -826,7 +862,19 @@ export class Controller {
         this.y += 2
         this.grace = this.buffer = this.doubleBuffer = 0
       } else if (wallJump || groundJump || double) {
+        // HeroJump also accepts a dash and the sprint buffer just past a ledge.
+        const launch =
+          groundJump &&
+          !wallJump &&
+          (this.groundSprintAge < Infinity || this.dashTime > 0 || this.sprintLedge)
         this.stopTravel()
+        if (launch) {
+          this.dashTime = 0
+          this.dashCooldown = 0.05
+          // SHUTTLECOCK_SPEED isn't serialized in the available export.
+          this.sprintJump = this.face * sprintSpeed
+          this.resumeSprint = true
+        }
         if (wallJump) {
           this.wallJumpAge = 0
           this.face = this.kickDir = -wallJump
@@ -870,6 +918,8 @@ export class Controller {
       !this.attackTime &&
       !(vertical === 1 && this.recovering)
     ) {
+      this.sprintJump = this.sprintCarry = 0
+      this.resumeSprint = false
       this.sprintAirAge =
         this.rollAge =
         this.soarFallAge =
@@ -964,11 +1014,13 @@ export class Controller {
             runSpeed,
             (motion.kickoff * unit - runSpeed) / motion.longLock,
           )
+      } else if (this.sprintJump) {
+        this.vx = this.sprintJump
       } else if (!this.grounded && this.airSprinting && dir && Math.sign(this.vx) === dir) {
         this.vx = approach(this.vx, dir * airSprintSpeed, (motion.sprintChange * unit * dt) / fixed)
       } else {
         this.sprintAirAge = Infinity
-        this.vx = dir * speed
+        this.vx = dir ? dir * speed : this.sprintCarry
       }
       this.floating =
         this.vy >= 0 &&
@@ -1036,7 +1088,10 @@ export class Controller {
         dir === side &&
         (this.dashTime > 0 ||
           this.rolling ||
-          (!edge && ((this.grounded && Math.abs(this.vx) >= runSpeed) || this.airSprinting)))
+          (!edge &&
+            ((this.grounded && Math.abs(this.vx) >= runSpeed) ||
+              this.airSprinting ||
+              this.sprintJump !== 0)))
       const fallingIntoWall =
         dir === side &&
         this.vy >= 0 &&
@@ -1091,10 +1146,12 @@ export class Controller {
         !this.grounded &&
         h.has('dash') &&
         dir === this.face &&
-        (this.airSprinting || this.rollAge < Infinity)
+        (this.resumeSprint || this.airSprinting || this.rollAge < Infinity)
       ) {
         this.groundSprintAge = motion.roll
       }
+      this.sprintJump = this.sprintCarry = 0
+      this.resumeSprint = false
       this.rollAge = Infinity
       this.hangAge = -1
       if (this.rumbling) this.events.push('hardLand')
@@ -1115,6 +1172,7 @@ export class Controller {
     if (
       this.grounded &&
       !landed &&
+      !this.sprintJump &&
       !this.wall &&
       !this.dashTime &&
       h.has('dash') &&
@@ -1123,6 +1181,7 @@ export class Controller {
       // The ground-only boost cannot carry into the air sprint.
       if (this.silkspeedActive) this.vx = Math.sign(this.vx) * sprintSpeed
       this.sprintAirAge = 0
+      this.sprintLedge = true
     }
     // Resolve a taunt after movement. Climbing or starting a queued action on
     // this tick must not leave a ground-only pose playing in the air.

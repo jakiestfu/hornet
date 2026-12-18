@@ -4,7 +4,7 @@ Play as Hornet from *Hollow Knight: Silksong* on the web. Slash through text, sh
 
 **[Play now](https://jakiestfu.github.io/hornet/)** · [Install the bookmarklet](https://jakiestfu.github.io/hornet/#install)
 
-[![Hornet slashes the letters off a Google-style search page showing “how to get rid of hornets”](docs/hornet.png)](https://jakiestfu.github.io/hornet/)
+[![Hornet swings her needle through a Silksong image on Team Cherry’s website](docs/hornet.png)](https://jakiestfu.github.io/hornet/)
 
 Drag the red **hornet.ts** button from the install page to your bookmarks bar. Click the bookmark on another site to summon Hornet. Click again to restore the page.
 

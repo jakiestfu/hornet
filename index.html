@@ -11,6 +11,7 @@
     />
     <meta property="og:title" content="hornet.ts — Slash the web as Hornet" />
     <meta property="og:image" content="https://jakiestfu.github.io/hornet/demo/silksong.png" />
+    <link rel="preload" as="image" href="demo/silksong.png" />
     <link rel="icon" href="demo/mask.svg" />
     <link rel="preload" as="font" href="demo/fonts/dm-sans.woff2" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="demo/home.css" />
@@ -61,12 +62,11 @@
     <main data-silk-camera>
       <section class="hero" aria-labelledby="headline">
         <div class="illustration" data-silk-hitbox>
-          <img
+          <div
             class="art"
-            fetchpriority="high"
-            src="demo/silksong.png"
-            alt="Hornet leaps through a glowing cavern with her needle and silk."
-          />
+            role="img"
+            aria-label="Hornet leaps through a glowing cavern with her needle and silk."
+          ></div>
         </div>
         <div class="intro">
           <div class="eyebrow" data-silk-protect>

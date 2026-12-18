@@ -249,7 +249,7 @@ export class AudioBank {
       bind: 0.64,
       hard: 1.5,
       scramble: 0.82,
-      silkSteps: 0.76,
+      silkSteps: 0.095,
     }
     this.play(
       key,
@@ -395,7 +395,7 @@ export class AudioBank {
       this.glide = undefined
     }
     const boosted = pose === 'sprint' && m.silkspeedActive
-    if (boosted && !this.silkRunning) this.play('hornet_silk_sprint_start_burst', 0.48)
+    if (boosted && !this.silkRunning) this.play('hornet_silk_sprint_start_burst', 0.06)
     this.silkRunning = boosted
     if (pose !== this.lastPose) {
       this.stepTime = 0

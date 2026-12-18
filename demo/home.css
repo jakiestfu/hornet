@@ -297,8 +297,8 @@ main {
   top: 0;
   width: calc(50vw + min(14vw, 215px));
   height: calc(100% / 0.88);
-  object-fit: cover;
-  object-position: center 20%;
+  background: url(silksong.png) center / cover no-repeat;
+  background-position: center 20%;
   --hero-mask:
     linear-gradient(90deg, transparent, black 36%), linear-gradient(0deg, transparent, black 24%);
   mask-image: var(--hero-mask);
@@ -515,7 +515,7 @@ footer span {
     display: none;
   }
   .art {
-    object-position: 55% 25%;
+    background-position: 55% 25%;
   }
 }
 @media (max-width: 830px) {
@@ -584,7 +584,7 @@ footer span {
   .art {
     width: 100%;
     height: min(40dvh, 75vw);
-    object-position: 52% top;
+    background-position: 52% top;
     mask-image: linear-gradient(0deg, transparent, black 40%);
   }
   .intro {

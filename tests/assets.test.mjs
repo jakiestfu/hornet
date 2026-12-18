@@ -145,3 +145,14 @@ test('RT dashes, B binds, LB and LT share one directional ability, RB and Y stay
     assert.deepEqual([...read(button, 13)], ['down', 'clawline'])
   }
 })
+
+test('anklet burst and overlays stay well below the ordinary footstep', () => {
+  const bank = new AudioBank()
+  for (const name of ['hornet_silk_sprint_overlay_1', 'step_sprint']) bank.buffers.set(name, {})
+  const played = new Map()
+  bank.play = (key, gain = 1) => played.set(key, gain)
+  bank.movement({ pose: 'sprint', silkspeedActive: true, sprintRate: 1.34 }, 0.02)
+  assert.equal(played.get('step_sprint'), 1)
+  assert.equal(played.get('hornet_silk_sprint_start_burst'), 0.06)
+  assert.equal(played.get('hornet_silk_sprint_overlay_1'), 0.095)
+})

@@ -1,4 +1,5 @@
 import { playground } from './playground'
+import type { Measure } from './terrain'
 import localSounds from 'local-sounds'
 import { AudioBank } from './audio'
 import { readPad } from './gamepad'
@@ -16,6 +17,7 @@ import {
   type Action,
   type Impact,
   type World,
+  type Surface,
 } from './controller'
 import { tipContact, type Target } from './contact'
 import { CameraShake } from './shake'
@@ -78,6 +80,7 @@ export class CharacterRuntime {
   private ratio = 1
   private dirty = true
   private observed = new Set<Element>()
+  readonly pageLayouts = new Set<Measure>()
   private platformNodes: Element[] = []
   private resizeObserver = new ResizeObserver(() => {
     this.dirty = true
@@ -308,12 +311,12 @@ export class CharacterRuntime {
     const onFloor = m.grounded && Math.abs(m.y - this.world.height) < 0.01
     // Preserve contact across page reflow, even with offscreen elements.
     const support = m.grounded
-      ? this.platformNodes[
-          this.world.platforms.findIndex(
-            (r) => Math.abs(m.y - r.top) < 0.01 && m.x >= r.left && m.x <= r.right,
-          )
-        ]
-      : undefined
+      ? this.world.platforms.findIndex(
+          (r) => Math.abs(m.y - r.top) < 0.01 && m.x >= r.left && m.x <= r.right,
+        )
+      : -1
+    const anchor = this.platformNodes[support]
+    const edge = this.world.platforms[support]?.section
     const surfaces = [...document.querySelectorAll('[data-silk-platform]')]
     const ceilings = [...document.querySelectorAll('[data-silk-ceiling]')]
     const floor = document.querySelector('[data-silk-floor]')
@@ -325,9 +328,6 @@ export class CharacterRuntime {
       ...ceilings,
     ])
     if (floor) observed.add(floor)
-    for (const el of this.observed) if (!observed.has(el)) this.resizeObserver.unobserve(el)
-    for (const el of observed) if (!this.observed.has(el)) this.resizeObserver.observe(el)
-    this.observed = observed
     const w = this.element.clientWidth,
       h = this.element.clientHeight
     const oldScale = this.scale
@@ -362,14 +362,19 @@ export class CharacterRuntime {
     const limit = floor && bounds(floor)
     const bottom = limit && limit.right > limit.left && limit.top > 0 ? limit.top : pageHeight / s
     this.platformNodes = []
-    const platforms = []
-    for (const el of surfaces) {
-      const r = bounds(el)
-      if (r.right <= r.left || r.top <= 0 || el === floor) continue
+    const platforms: Surface[] = []
+    const add = (el: Element, r: Surface) => {
+      if (r.right <= r.left || r.top <= 0 || el === floor) return
       this.platformNodes.push(el)
       platforms.push(r)
-      if (el === support && r.top > body && m.x >= r.left && m.x <= r.right) m.y = r.top
+      if (el === anchor && r.section === edge && r.top > body && m.x >= r.left && m.x <= r.right)
+        m.y = r.top
     }
+    for (const el of surfaces) add(el, bounds(el))
+    for (const layout of this.pageLayouts) layout(bounds, add, observed, s)
+    for (const el of this.observed) if (!observed.has(el)) this.resizeObserver.unobserve(el)
+    for (const el of observed) if (!this.observed.has(el)) this.resizeObserver.observe(el)
+    this.observed = observed
     this.world = {
       width: pageWidth / s,
       height: bottom,

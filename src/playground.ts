@@ -1,3 +1,5 @@
+import { pageTerrain } from './terrain'
+import { detachBackground } from './background'
 import {
   advance,
   cellContact,
@@ -33,17 +35,27 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
   const original = new Map<Text, Node[]>()
   const exclude =
     'script,style,noscript,template,iframe,form,input,textarea,button,select,svg,canvas,dialog,[role=textbox],[contenteditable],[data-silk-protect],hornet-character'
-  const images = [...root.querySelectorAll('img')].filter((img) => !img.closest(exclude))
+  const inline = [...root.querySelectorAll('img')].filter((img) => !img.closest(exclude))
+  const images: HTMLElement[] = [...inline]
   const imageState = new Map<
-    HTMLImageElement,
-    { visibility: string; platform: string | null; clip: string; cells: Cell[] }
+    HTMLElement,
+    {
+      visibility: string
+      platform: string | null
+      clip: string
+      cells: Cell[]
+      background?: ReturnType<typeof detachBackground>
+    }
   >()
-  for (const el of [
-    root,
-    ...root.querySelectorAll<HTMLElement>('h1,h2,h3,section,aside,figure,nav,div,p,header,footer'),
-  ]) {
-    if (el.closest(exclude)) continue
+  const blocks = 'h1,h2,h3,section,article,aside,figure,nav,div,p,header,footer,main'
+  const sections: HTMLElement[] = []
+  for (const el of [root, ...root.querySelectorAll<HTMLElement>('*')]) {
+    if (!(el instanceof HTMLElement) || el.closest(exclude) || el instanceof HTMLImageElement)
+      continue
     const css = getComputedStyle(el)
+    if (css.backgroundImage.includes('url(')) images.push(el)
+    else if (el === root || el.matches(blocks)) sections.push(el)
+    if (el !== root && !el.matches(blocks)) continue
     const borders = (['top', 'bottom'] as const)
       .map((side) => ({
         side,
@@ -82,6 +94,19 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
       }
     }
   }
+  // In a document playground the footer is often a sibling of main. Only
+  // measure it, leaving outside text and navigation untouched.
+  if (root.matches('main,[role=main],article')) {
+    for (const el of document.querySelectorAll<HTMLElement>(
+      'footer,footer section,footer div,[role=contentinfo],[role=contentinfo] div',
+    )) {
+      if (!root.contains(el) && !el.closest(exclude)) sections.push(el)
+    }
+  }
+  const layout = pageTerrain(inline, sections, (img) => imageState.get(img)?.cells)
+  game.pageLayouts.add(layout)
+  const loaded = () => game.refresh()
+  root.addEventListener('load', loaded, true)
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   const nodes: Text[] = []
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
@@ -154,8 +179,8 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
       inFlight.delete(fly)
     }
   }
-  const struck = new Set<HTMLImageElement>()
-  const debris = new Map<HTMLImageElement, Debris>()
+  const struck = new Set<HTMLElement>()
+  const debris = new Map<HTMLElement, Debris>()
   let frame = 0,
     last = 0
   function tumble(now: number) {
@@ -180,9 +205,11 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
     }
     frame = debris.size ? requestAnimationFrame(tumble) : 0
   }
-  function shatter(img: HTMLImageElement, rect: DOMRect, hit: Hit, contact: Point) {
+  function shatter(img: HTMLElement, rect: DOMRect, hit: Hit, contact: Point) {
     struck.add(img)
     const state = imageState.get(img)!
+    if (!(img instanceof HTMLImageElement)) state.background ??= detachBackground(img)
+    const layer = state.background?.layer ?? img
     const css = getComputedStyle(img)
     const distance = (cell: Cell) => {
       const p = pixel(cell.center, rect)
@@ -191,15 +218,16 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
     state.cells.sort((a, b) => distance(a) - distance(b))
     const scale = game.scale
     for (const cell of state.cells.splice(0, 4)) {
-      const piece = new Image()
-      piece.src = img.currentSrc || img.src
+      const piece = state.background ? document.createElement('span') : new Image()
+      if (piece instanceof HTMLImageElement && img instanceof HTMLImageElement)
+        piece.src = img.currentSrc || img.src
       piece.setAttribute('aria-hidden', 'true')
       const p = pixel(cell.center, rect)
       const x = (p.x + scrollX) / scale,
         y = (p.y + scrollY) / scale
       piece.style.cssText =
         'position:fixed;pointer-events:none;z-index:2147483639;max-width:none;margin:0;'
-      Object.assign(piece.style, {
+      Object.assign(piece.style, state.background?.paint, {
         left: rect.left - p.x + 'px',
         top: rect.top - p.y + 'px',
         width: rect.width + 'px',
@@ -231,11 +259,13 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
       last = performance.now()
       frame = requestAnimationFrame(tumble)
     }
-    if (state.cells.length) img.style.clipPath = remainder(state.cells)
+    if (state.cells.length) layer.style.clipPath = remainder(state.cells)
     else {
-      img.style.visibility = 'hidden'
-      img.removeAttribute('data-silk-platform')
-      broken.add(img)
+      layer.style.visibility = 'hidden'
+      if (!state.background) {
+        img.removeAttribute('data-silk-platform')
+        broken.add(img)
+      }
     }
   }
   let candidates: HTMLElement[] | undefined
@@ -256,9 +286,10 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
       const rect = tile.getBoundingClientRect()
       if (overlaps(rect, hit)) hits.set(tile, rect)
     }
-    const targets = new Map<HTMLImageElement, { rect: DOMRect; point: Point }>()
+    const targets = new Map<HTMLElement, { rect: DOMRect; point: Point }>()
     for (const img of images) {
-      if (broken.has(img) || struck.has(img) || !img.naturalWidth) continue
+      if (broken.has(img) || struck.has(img) || imageState.get(img)?.cells.length === 0) continue
+      if (img instanceof HTMLImageElement && !img.naturalWidth) continue
       const rect = img.getBoundingClientRect()
       if (!rect.height || !overlaps(rect, hit) || getComputedStyle(img).visibility !== 'visible')
         continue
@@ -312,13 +343,15 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
         }
       }
       for (const [img, { point }] of targets) {
+        if (!(img instanceof HTMLImageElement)) continue
         if (!contact || distance(point) < distance(contact)) {
           target = img
           contact = point
         }
       }
       for (const el of hits.keys()) if (el !== target) hits.delete(el)
-      for (const img of targets.keys()) if (img !== target) targets.delete(img)
+      for (const img of targets.keys())
+        if (img !== target && img instanceof HTMLImageElement) targets.delete(img)
     }
     let letters = 0
     for (const [el, rect] of hits) {
@@ -343,6 +376,10 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
     debris.clear()
     for (const el of broken) el.style.visibility = ''
     for (const [img, state] of imageState) {
+      if (state.background) {
+        state.background.restore()
+        continue
+      }
       img.style.clipPath = state.clip
       img.style.visibility = state.visibility
       if (state.platform !== null) img.setAttribute('data-silk-platform', state.platform)
@@ -359,6 +396,8 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
   return {
     restore,
     dispose() {
+      game.pageLayouts.delete(layout)
+      root.removeEventListener('load', loaded, true)
       game.element.removeEventListener('silk-strike', strike)
       game.element.removeEventListener('silk-action', invalidate)
       restore()

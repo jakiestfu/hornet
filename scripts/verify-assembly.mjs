@@ -49,6 +49,7 @@ console.log(
   'Verified impact pitch, shake triggers, sampling, cap, reduced strength and rebound choices.',
 )
 const missing = [
+  'SHUTTLECOCK_SPEED',
   'DOWN_DASH_TIME',
   'DOWNSPIKE_ANTIC_DECELERATION',
   'DOWNSPIKE_ANTIC_CLAMP_VEL_Y',
@@ -57,6 +58,17 @@ const missing = [
   'WJLOCK_CHAIN_STEPS',
 ]
 const hero = read('HeroController.cs')
+assert.match(
+  hero,
+  /if \(checkSprint && \(sprintBufferSteps > 0 \|\| cState.dashing \|\| cState.isSprinting\)[^{]+\{\s*OnShuttleCockJump\(\);/,
+)
+assert.ok(hero.includes('sprintBufferSteps = ledgeBufferSteps;'))
+assert.ok(hero.includes('shuttlecockSpeed = SHUTTLECOCK_SPEED;'))
+assert.ok(hero.includes('new Vector3(shuttlecockSpeed, rb2d.linearVelocity.y)'))
+assert.match(hero, /ShuttleCockCancel\(\)\s*\{[^;]*Decay = 5f,[^;]*SkipBehaviours.WhileMoving/)
+console.log(
+  'Checked sprint-jump launch, buffered ledge jumps, horizontal override and release decay.',
+)
 const runs = read('RunEffects.cs')
 assert.match(hero, /GetRunSpeed\(\)\s*\{\s*if \(IsUsingQuickening\)/)
 assert.ok(hero.includes('FindFsmBool("Sprintmaster Active")'))
