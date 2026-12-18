@@ -36,6 +36,7 @@ async function inspect(page, host, extension) {
   }, host)
   await page.locator('#character').click()
   await expect(page.locator('dialog canvas')).toHaveCount(1)
+  await expect(page.locator('dialog #title')).toHaveText('hornet.ts')
   await expect(page.locator('#audio')).toBeChecked()
   await expect(page.locator('dialog input[type=file]')).toHaveCount(0)
   await expect(page.locator('dialog a')).toHaveCount(3)

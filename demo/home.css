@@ -79,29 +79,25 @@ svg {
   height: 14px;
 }
 dialog {
-  width: min(92vw, 550px);
-  padding: 36px;
+  width: min(94vw, 540px);
+  padding: 0;
+  border: 0;
+  overflow: visible;
+}
+.guide {
+  padding: 32px;
   max-height: 90dvh;
-  background: radial-gradient(ellipse at top, #302029, #151217 75%);
-  border: 1px solid #efccaa80;
-  box-shadow:
-    0 25px 85px #01030ac4,
-    inset 0 0 0 5px #140f14,
-    inset 0 0 0 6px #f5d5ab26;
-  color: #eee5e3;
-  border-radius: 8px;
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 dialog::backdrop {
-  background: #09050bb8;
-  backdrop-filter: blur(4px);
+  background: #09050b40;
 }
 dialog h2 {
-  font:
-    600 29px/1.2 Cinzel,
-    Georgia,
-    serif;
-  margin: 0 24px 22px 0;
-  color: var(--paper);
+  font-size: 25px;
+  line-height: 1.2;
+  letter-spacing: -0.04em;
+  margin: 22px 0 16px;
 }
 dialog h2 span,
 dialog a:not(.btn) {
@@ -208,11 +204,7 @@ header {
   position: fixed;
   inset: 0 0 auto;
   height: var(--head);
-  background: #0e0a1073;
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
   justify-content: space-between;
-  border-bottom: 1px solid var(--line);
 }
 .brand {
   font-weight: 800;
@@ -222,10 +214,6 @@ header {
 .brand span,
 .dot {
   color: var(--accent);
-}
-.brand img {
-  height: 37px;
-  margin-right: 10px;
 }
 nav {
   gap: clamp(22px, 2.5vw, 44px);
@@ -292,7 +280,8 @@ main {
   height: calc(100% / 0.88);
   background: url(silksong.png) center top / cover no-repeat;
   --hero-mask:
-    linear-gradient(90deg, transparent, black 36%), linear-gradient(0deg, transparent, black 24%);
+    linear-gradient(90deg, transparent, black 36%),
+    linear-gradient(0deg, transparent, black 24%, black 94%, transparent);
   mask-image: var(--hero-mask);
   mask-composite: intersect;
 }
@@ -520,10 +509,6 @@ footer span {
   .brand {
     font-size: 24px;
   }
-  .brand img {
-    height: 32px;
-    margin-right: 6px;
-  }
   .keys > div:nth-child(5) {
     display: none;
   }
@@ -579,7 +564,7 @@ footer span {
     width: 100%;
     height: min(40dvh, 75vw);
     background-position: 52% top;
-    mask-image: linear-gradient(0deg, transparent, black 40%);
+    mask-image: linear-gradient(0deg, transparent, black 40%, black 94%, transparent);
   }
   .intro {
     width: 88vw;
@@ -628,7 +613,7 @@ footer span {
   footer span {
     max-width: 60%;
   }
-  dialog {
+  .guide {
     padding: 26px 20px;
   }
   dialog h2 {
@@ -657,9 +642,6 @@ footer span {
   }
   .brand {
     font-size: 20px;
-  }
-  .brand img {
-    height: 28px;
   }
 }
 @media (max-width: 365px) {
@@ -741,7 +723,7 @@ footer span {
   }
   .art {
     height: 32dvh;
-    mask-image: linear-gradient(0deg, transparent, black 62%);
+    mask-image: linear-gradient(0deg, transparent, black 62%, black 94%, transparent);
   }
   .intro p {
     text-wrap: pretty;

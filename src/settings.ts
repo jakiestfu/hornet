@@ -1,31 +1,12 @@
 import { bindings as controlRows } from './bindings'
 import type { CharacterRuntime } from './runtime'
 import css from './settings.css'
+import frost from './frost.css'
+import { progressiveBlur } from './blur'
 
-function ornament() {
-  const ns = 'http://www.w3.org/2000/svg'
-  const svg = document.createElementNS(ns, 'svg')
-  svg.setAttribute('viewBox', '0 0 180 26')
-  svg.setAttribute('aria-hidden', 'true')
-  svg.classList.add('ornament')
-  for (const flip of [false, true]) {
-    const thread = document.createElementNS(ns, 'path')
-    thread.setAttribute(
-      'd',
-      'M2 15 Q38 15 57 11 C74 7 77 22 86 15 C74 16 77 1 86 4 C80 4 84 10 87 12 M27 18 Q53 18 61 13 C72 10 73 23 82 21 M37 15 L43 17 M11 15 L17 13',
-    )
-    if (flip) thread.setAttribute('transform', 'translate(180) scale(-1 1)')
-    svg.append(thread)
-  }
-  const gem = document.createElementNS(ns, 'path')
-  gem.setAttribute('d', 'M90 3 Q91 10 95 13 Q91 16 90 23 Q89 16 85 13 Q89 10 90 3Z')
-  gem.setAttribute('fill', '#ce2942')
-  svg.append(gem)
-  return svg
-}
 export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLCanvasElement) {
   const styles = new CSSStyleSheet()
-  styles.replaceSync(css)
+  styles.replaceSync(css + frost)
   root.adoptedStyleSheets = [styles]
   function make<K extends keyof HTMLElementTagNameMap>(
     tag: K,
@@ -44,9 +25,13 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
   trigger.setAttribute('aria-haspopup', 'dialog')
   const dialog = make('dialog', root)
   dialog.setAttribute('aria-labelledby', 'title')
-  const panel = make('div', dialog, 'panel')
-  panel.append(ornament())
-  make('h2', panel, 'title', 'Hornet')
+  const surface = make('div', dialog, 'surface')
+  surface.className = 'frost'
+  progressiveBlur(surface)
+  const panel = make('div', surface, 'panel')
+  const title = make('h2', panel, 'title', 'hornet')
+  title.className = 'wordmark'
+  make('span', title, '', '.ts')
   const dismiss = make('button', panel, 'close')
   dismiss.setAttribute('aria-label', 'Close settings')
   const tabs = make('div', panel)
@@ -71,9 +56,6 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
   }
   make('small', bindings, 'device')
   make('dl', bindings)
-  const foot = ornament()
-  foot.classList.add('foot')
-  panel.append(foot)
   const footer = make('footer', panel)
   const nav = make('nav', footer)
   nav.setAttribute('aria-label', 'Links')
@@ -84,9 +66,7 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
     link.rel = 'noopener noreferrer'
   }
   external('Buy Silksong', 'https://store.steampowered.com/app/1030300/Hollow_Knight_Silksong/')
-  make('i', nav).setAttribute('aria-hidden', 'true')
   external('Visit Team Cherry', 'https://www.teamcherry.com.au/')
-  make('i', nav).setAttribute('aria-hidden', 'true')
   external('GitHub', 'https://github.com/jakiestfu/hornet')
   make('p', footer, '', 'All Silksong material © Team Cherry.')
   make('p', footer, '', 'Unofficial fan project. No endorsement.')
@@ -200,6 +180,12 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
   function open() {
     if (dialog.open || host.paused) return
     host.paused = true
+    // Use dark ink on light host pages so the glass can stay transparent.
+    const paper = [document.body, document.documentElement]
+      .map((el) => getComputedStyle(el).backgroundColor)
+      .find((color) => color.startsWith('rgb('))
+    const [r, g, b] = paper?.match(/\d+/g)?.map(Number) ?? [255, 255, 255]
+    surface.classList.toggle('light', r * 0.2126 + g * 0.7152 + b * 0.0722 > 150)
     bank.stop()
     shake.value = host.shake.mode
     size(Math.round(host.size * 100))
@@ -211,7 +197,7 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
     controls()
     selectTab(false)
     // Move the live canvas into the top layer so only the page dims.
-    dialog.prepend(canvas)
+    dialog.append(canvas)
     dialog.showModal()
     position()
     input('options').focus({ preventScroll: true })
@@ -236,8 +222,9 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
     const h = panel.offsetHeight
     const x = side ? (right >= left ? r.right + gap : left - w - gap) : cx - w / 2
     const y = vertical ? (above ? r.top - gap - h : r.bottom + gap) : cy - h / 2
-    panel.style.left = Math.max(edge, Math.min(width - w - edge, x)) + 'px'
-    panel.style.top = Math.max(edge, Math.min(height - h - edge, y)) + 'px'
+    surface.style.left = Math.max(edge, Math.min(width - w - edge, x)) + 'px'
+    const inset = vertical ? edge : Math.min(36, (height - h) / 2)
+    surface.style.top = Math.max(inset, Math.min(height - h - inset, y)) + 'px'
   }
   function close() {
     if (!dialog.open) return

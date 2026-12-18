@@ -6,8 +6,11 @@ export type Surface = {
   top: number
   bottom?: number
   section?: 'top' | 'bottom'
+  imageEdge?: 'top' | 'bottom'
 }
+export type ImageWall = { x: number; top: number; bottom: number; side: 1 | -1 }
 export type World = {
+  walls?: ImageWall[]
   width: number
   height: number
   platforms: Surface[]
@@ -404,12 +407,17 @@ export class Controller {
     } else {
       if (this.wall) this.face = -this.wall
       if (this.grounded) this.y -= 0.25 * unit
-      const distance = this.face === 1 ? w.width - this.x : this.x
+      const barrier = this.imageSide(w, this.face, 9.25 * unit)
+      const distance = barrier
+        ? (barrier.x - this.x) * this.face
+        : this.face === 1
+          ? w.width - this.x
+          : this.x
       const blocked = distance <= 9 * unit
       const reach = blocked ? distance : Math.min(distance, 9.25 * unit)
       const tip = { x: this.x + this.face * reach, y: this.y - 49.5 + 0.5 * unit }
       // Web corner assist. The harpoon FSM's exact target volume isn't in C#.
-      const corner = findCorner(w, this, this.face, 9 * unit, unit, tip.y)
+      const corner = findCorner(w, this, this.face, Math.min(distance, 9 * unit), unit, tip.y)
       this.cast = {
         kind: 'clawline',
         age: 0,
@@ -487,7 +495,11 @@ export class Controller {
       const braking = -Math.log(0.75) / 0.02
       const coast = (dashSpeed * (1 - Math.exp(-braking * Math.max(0, t - 0.4)))) / braking
       const distance = Math.min(Math.abs(cast.tip.x - cast.startX), dash + coast)
-      const next = clamp(cast.startX + this.face * distance, radius, w.width - radius)
+      const side = !cast.corner && this.imageSide(w, this.face, distance, cast.startX)
+      const travel = side
+        ? Math.min(distance, (side.x - cast.startX) * this.face - radius)
+        : distance
+      const next = clamp(cast.startX + this.face * travel, radius, w.width - radius)
       if (cast.corner && t >= 0.3 && (cast.tip.x - next) * this.face <= clamber.near * unit) {
         this.startMantle(w, cast.tip, this.face)
         return
@@ -587,21 +599,53 @@ export class Controller {
   }
   private floorAt(w: World, oldY: number) {
     let floor = w.height
-    if (this.vy >= 0 && this.dropTime <= 0 && !this.wall) {
+    if (this.vy >= 0 && !this.wall) {
       for (const s of w.platforms) {
         if (this.entering && w.entryToFloor && !s.section) continue
-        if (this.x > s.left - 7 && this.x < s.right + 7 && oldY <= s.top + 0.5 && this.y >= s.top)
+        // A short image can end before the usual drop window expires.
+        // Only catch a lower edge ahead of us, never the one just left.
+        if (this.dropTime > 0 && (s.imageEdge !== 'bottom' || s.top <= oldY)) continue
+        const margin = s.imageEdge ? 0 : 7
+        if (
+          this.x >= s.left - margin &&
+          this.x <= s.right + margin &&
+          oldY <= s.top + 0.5 &&
+          this.y >= s.top
+        )
           floor = Math.min(floor, s.top)
       }
     }
     return floor
   }
+  // Image sides catch an approach from outside. Dropping through the top
+  // leaves the interior open so the player can walk off the lower platform.
+  private imageSide(w: World, side: number, reach = 0, from = this.x, feet = this.y) {
+    let closest: ImageWall | undefined
+    for (const wall of w.walls ?? []) {
+      if ((side && side !== wall.side) || feet <= wall.top || feet > wall.bottom) continue
+      // A narrow gutter can fit Hornet's center without fitting her full width.
+      if ((wall.side === 1 ? wall.x : w.width - wall.x) < radius) continue
+      const gap = (clamp(wall.x - wall.side * radius, radius, w.width - radius) - from) * wall.side
+      if (gap >= -0.01 && gap <= reach + 0.01) {
+        closest = wall
+        reach = gap
+      }
+    }
+    return closest
+  }
   private edge(w: World) {
-    return this.x <= radius + 0.01 ? -1 : this.x >= w.width - radius - 0.01 ? 1 : 0
+    const image = this.imageSide(w, this.wall || this.face)
+    if (image) return image.side
+    return this.x <= radius + 0.01
+      ? -1
+      : this.x >= w.width - radius - 0.01
+        ? 1
+        : (this.imageSide(w, 0)?.side ?? 0)
   }
   private startMantle(w: World, corner: Point, dir: number) {
     this.stopTravel()
     this.cast = null
+    this.wall = this.scrambleTime = 0
     this.face = dir
     this.x = clamp(corner.x - dir * (clamber.near * unit - 0.5), radius, w.width - radius)
     this.mantle = { age: 0, corner, start: { x: this.x, y: this.y } }
@@ -830,7 +874,12 @@ export class Controller {
     // CanWallJump handles slide and direct contact, even while rising. For a
     // near wall, predict contact over the jump queue instead of spending the
     // double jump. The serialized brolly ray length is not in the export.
-    const gap = this.face < 0 ? this.x - radius : w.width - radius - this.x
+    const obstacle = this.imageSide(w, this.face, Math.max(runSpeed, Math.abs(this.vx)) * jumpQueue)
+    const gap = obstacle
+      ? (obstacle.x - this.x) * this.face - radius
+      : this.face < 0
+        ? this.x - radius
+        : w.width - radius - this.x
     const near = dir === this.face && gap <= Math.max(runSpeed, this.vx * this.face) * jumpQueue
     const jumpSide =
       this.wall || (!this.grounded && !this.detach && (edge && dir ? edge : near ? this.face : 0))
@@ -1050,6 +1099,15 @@ export class Controller {
         this.vy = Math.min(limit, this.vy + gravity * scale * dt)
       }
     }
+    const climbing = this.wall && this.vy < 0 && this.imageSide(w, this.wall)
+    if (climbing && this.y <= climbing.top + clamber.up * unit) {
+      const corner = { x: climbing.x, y: climbing.top }
+      if (ledge(w, this.y, this.wall, corner, unit)) {
+        this.startMantle(w, corner, this.wall)
+        p.clear()
+        return
+      }
+    }
     const previousX = this.x
     this.x = clamp(this.x + this.vx * dt, radius, w.width - radius)
     this.y += this.vy * dt
@@ -1080,6 +1138,13 @@ export class Controller {
         return
       }
     }
+    const approachSpeed = Math.abs(this.vx)
+    const move = Math.sign(this.x - previousX)
+    const obstacleHit = move && this.imageSide(w, move, Math.abs(this.x - previousX), previousX)
+    if (obstacleHit) {
+      this.x = clamp(obstacleHit.x - move * radius, radius, w.width - radius)
+      this.vx = 0
+    }
     const side = this.edge(w)
     if (!side || (this.y >= w.height && this.vy >= 0)) this.wall = 0
     if (side && !this.wall && !this.diving && dir !== -side) {
@@ -1089,7 +1154,7 @@ export class Controller {
         (this.dashTime > 0 ||
           this.rolling ||
           (!edge &&
-            ((this.grounded && Math.abs(this.vx) >= runSpeed) ||
+            ((this.grounded && approachSpeed >= runSpeed) ||
               this.airSprinting ||
               this.sprintJump !== 0)))
       const fallingIntoWall =
@@ -1138,6 +1203,7 @@ export class Controller {
     const floor = this.floorAt(w, oldY)
     const landed = this.y >= floor && this.vy >= 0 && !this.wall && this.doubleAge >= 0.18
     if (landed) {
+      this.dropTime = 0
       if (this.diving) {
         this.attackTime = 0
         this.recoveryAge = 0

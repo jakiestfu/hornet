@@ -1,4 +1,4 @@
-import { pageTerrain } from './terrain'
+import { imageRect, pageTerrain } from './terrain'
 import { detachBackground } from './background'
 import {
   advance,
@@ -7,6 +7,7 @@ import {
   percent,
   pixel,
   remainder,
+  splinters,
   type Cell,
   type Debris,
 } from './fracture'
@@ -44,6 +45,7 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
       platform: string | null
       clip: string
       cells: Cell[]
+      batch: number
       background?: ReturnType<typeof detachBackground>
     }
   >()
@@ -107,6 +109,18 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
   game.pageLayouts.add(layout)
   const loaded = () => game.refresh()
   root.addEventListener('load', loaded, true)
+  // A CMS can animate an entire article into place without resizing its image.
+  let pending = 0
+  const settled = (e: Event) => {
+    const node = e.target
+    if (pending || !(node instanceof Element) || !inline.some((img) => node.contains(img))) return
+    pending = requestAnimationFrame(() => {
+      pending = 0
+      game.refresh()
+    })
+  }
+  root.addEventListener('transitionend', settled)
+  root.addEventListener('animationend', settled)
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   const nodes: Text[] = []
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
@@ -188,7 +202,7 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
     last = now
     for (const [piece, d] of debris) {
       advance(d, game.world, dt)
-      if (d.age >= 1.35) {
+      if (d.age >= 0.86) {
         piece.remove()
         debris.delete(piece)
         continue
@@ -200,8 +214,11 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
         (d.y * game.scale - scrollY) +
         'px) rotate(' +
         d.angle +
-        'deg)'
-      piece.style.opacity = String(Math.min(1, (1.35 - d.age) * 4))
+        'deg) scale(' +
+        (1 - 0.82 * Math.pow(d.age / 0.86, 1.6)) +
+        ')'
+      piece.style.opacity = String(Math.min(1, (0.86 - d.age) * 3.6))
+      piece.style.filter = d.age < 0.07 ? 'brightness(' + (1 + 1.2 * (1 - d.age / 0.07)) + ')' : ''
     }
     frame = debris.size ? requestAnimationFrame(tumble) : 0
   }
@@ -213,11 +230,18 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
     const css = getComputedStyle(img)
     const distance = (cell: Cell) => {
       const p = pixel(cell.center, rect)
-      return Math.hypot(p.x - contact.x, p.y - contact.y)
+      // Cut slightly farther along the swing than across it.
+      const dx = p.x - contact.x,
+        dy = p.y - contact.y
+      return Math.hypot(dx, dy, (dx * hit.dy - dy * hit.dx) * 1.25)
     }
     state.cells.sort((a, b) => distance(a) - distance(b))
     const scale = game.scale
-    for (const cell of state.cells.splice(0, 4)) {
+    // The first cut is narrow. Later blows loosen more of a large image.
+    const removed = state.cells.splice(0, state.batch)
+    if (state.cells.length > 64) state.batch = Math.min(16, state.batch + 1)
+    const fragments = removed.flatMap((cell) => splinters(cell, rect))
+    for (const cell of fragments) {
       const piece = state.background ? document.createElement('span') : new Image()
       if (piece instanceof HTMLImageElement && img instanceof HTMLImageElement)
         piece.src = img.currentSrc || img.src
@@ -243,14 +267,17 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
       })
       document.body.append(piece)
       const angle = Math.atan2(p.y - contact.y, p.x - contact.x)
-      const impulse = 90 + Math.random() * 140
+      // Smaller chips scatter farther and turn faster than heavier ones.
+      const bottom = Math.max(...cell.vertices.map((v) => v.y - cell.center.y)) * rect.height
+      const light = 1 - Math.min(1, bottom / 12)
+      const impulse = 95 + light * 245 + Math.random() * 110
       debris.set(piece, {
         x,
         y,
-        vx: hit.dx * 235 + Math.cos(angle) * impulse,
-        vy: hit.dy * 140 - 185 + Math.sin(angle) * impulse,
-        bottom: (Math.max(...cell.vertices.map((v) => v.y - cell.center.y)) * rect.height) / scale,
-        spin: (Math.random() - 0.5) * 1080,
+        vx: hit.dx * 130 + Math.cos(angle) * impulse,
+        vy: hit.dy * 130 - 155 - Math.random() * 130 + Math.sin(angle) * impulse,
+        bottom: bottom / scale,
+        spin: (Math.random() - 0.5) * (740 + light * 1210),
         angle: 0,
         age: 0,
       })
@@ -296,16 +323,23 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
       // A decorative fade may extend beyond an image's playable area.
       const hitbox = img.closest('[data-silk-hitbox]')
       if (hitbox && !overlaps(hitbox.getBoundingClientRect(), hit)) continue
-      if (!imageState.has(img))
+      const visible = img instanceof HTMLImageElement ? imageRect(img, rect) : rect
+      if (!visible.height || !overlaps(visible, hit)) continue
+      const entry = hit.from && hit.contact(visible)
+      const sweep = entry ? { ...hit, from: entry } : hit
+      if (!imageState.has(img)) {
+        const cells = fracture(rect.width, rect.height)
         imageState.set(img, {
           visibility: img.style.visibility,
           platform: img.getAttribute('data-silk-platform'),
           clip: img.style.clipPath,
-          cells: fracture(rect.width, rect.height),
+          cells,
+          batch: Math.max(4, Math.min(10, Math.ceil(cells.length / 16))),
         })
+      }
       let point: Point | null = null
       for (const cell of imageState.get(img)!.cells) {
-        const p = cellContact(cell, rect, hit)
+        const p = cellContact(cell, rect, sweep)
         if (p && (!point || distance(p) < distance(point))) point = p
       }
       if (point) targets.set(img, { rect, point })
@@ -398,6 +432,9 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
     dispose() {
       game.pageLayouts.delete(layout)
       root.removeEventListener('load', loaded, true)
+      root.removeEventListener('transitionend', settled)
+      root.removeEventListener('animationend', settled)
+      cancelAnimationFrame(pending)
       game.element.removeEventListener('silk-strike', strike)
       game.element.removeEventListener('silk-action', invalidate)
       restore()

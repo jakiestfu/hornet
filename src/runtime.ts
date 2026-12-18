@@ -18,6 +18,7 @@ import {
   type Impact,
   type World,
   type Surface,
+  type ImageWall,
 } from './controller'
 import { tipContact, type Target } from './contact'
 import { CameraShake } from './shake'
@@ -317,6 +318,9 @@ export class CharacterRuntime {
       : -1
     const anchor = this.platformNodes[support]
     const edge = this.world.platforms[support]?.section
+    const imageEdge = this.world.platforms[support]?.imageEdge
+    const pageWall =
+      m.wall && Math.abs(m.x - (m.wall < 0 ? radius : this.world.width - radius)) < 0.01
     const surfaces = [...document.querySelectorAll('[data-silk-platform]')]
     const ceilings = [...document.querySelectorAll('[data-silk-ceiling]')]
     const floor = document.querySelector('[data-silk-floor]')
@@ -367,11 +371,19 @@ export class CharacterRuntime {
       if (r.right <= r.left || r.top <= 0 || el === floor) return
       this.platformNodes.push(el)
       platforms.push(r)
-      if (el === anchor && r.section === edge && r.top > body && m.x >= r.left && m.x <= r.right)
+      if (
+        el === anchor &&
+        r.section === edge &&
+        r.imageEdge === imageEdge &&
+        r.top > body &&
+        m.x >= r.left &&
+        m.x <= r.right
+      )
         m.y = r.top
     }
     for (const el of surfaces) add(el, bounds(el))
-    for (const layout of this.pageLayouts) layout(bounds, add, observed, s)
+    const walls: ImageWall[] = []
+    for (const layout of this.pageLayouts) layout(bounds, add, observed, s, walls)
     for (const el of this.observed) if (!observed.has(el)) this.resizeObserver.unobserve(el)
     for (const el of observed) if (!this.observed.has(el)) this.resizeObserver.observe(el)
     this.observed = observed
@@ -381,11 +393,12 @@ export class CharacterRuntime {
       viewHeight: h / s,
       entryToFloor: !limit && pageHeight > h,
       platforms,
+      walls,
       ceilings: ceilings
         .map((el) => bounds(el, true))
         .filter((r) => r.right > r.left && r.top >= 0),
     }
-    if (m.wall) m.x = m.wall < 0 ? radius : this.world.width - radius
+    if (pageWall) m.x = m.wall < 0 ? radius : this.world.width - radius
     m.x = clamp(m.x, radius, this.world.width - radius)
     m.y = onFloor ? bottom : Math.min(m.y, bottom)
     m.rescaleCast(oldScale / s)

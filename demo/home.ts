@@ -1,6 +1,10 @@
+import { progressiveBlur } from '../src/blur'
 import { bindings } from '../src/bindings'
 import type { HornetCharacter } from '../src/hornet'
 import type { Action } from '../src/controller'
+
+progressiveBlur(document.querySelector('header')!, true)
+for (const dialog of document.querySelectorAll('dialog')) progressiveBlur(dialog)
 
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const gameURL = 'https://jakiestfu.github.io/hornet/dist/hornet.js'

@@ -15,10 +15,17 @@ export const percent = (p: Point) => p.x * 100 + '% ' + p.y * 100 + '%'
 
 // A jittered Voronoi partition. Keep vertices normalized for responsive images.
 export function fracture(width: number, height: number, random = Math.random): Cell[] {
-  const seeds = Array.from({ length: 20 }, (_, i) => ({
-    x: (width * ((i % 5) + 0.12 + random() * 0.76)) / 5,
-    y: (height * (Math.floor(i / 5) + 0.12 + random() * 0.76)) / 4,
+  // Keep shards at needle scale instead of scaling the same twenty
+  // polygons to fill a poster. Cap the partition cost for full-page images.
+  const spacing = Math.max(34, Math.sqrt((width * height) / 288))
+  const cols = Math.min(24, Math.max(5, Math.floor(width / spacing)))
+  const rows = Math.min(24, Math.max(4, Math.floor(height / spacing)))
+  const seeds = Array.from({ length: cols * rows }, (_, i) => ({
+    x: (width * ((i % cols) + 0.06 + random() * 0.88)) / cols,
+    y: (height * (Math.floor(i / cols) + 0.06 + random() * 0.88)) / rows,
   }))
+  // Each point is at most one grid diagonal from its nearest seed.
+  const cutoff = 2 * Math.hypot(width / cols, height / rows)
   return seeds.map((seed) => {
     let vertices = [
       { x: 0, y: 0 },
@@ -27,7 +34,12 @@ export function fracture(width: number, height: number, random = Math.random): C
       { x: 0, y: height },
     ]
     for (const other of seeds) {
-      if (other === seed) continue
+      if (
+        other === seed ||
+        Math.abs(seed.x - other.x) > cutoff ||
+        Math.abs(seed.y - other.y) > cutoff
+      )
+        continue
       const normal = delta(other, seed),
         middle = mix(seed, other, 0.5)
       const next: Point[] = []
@@ -77,19 +89,64 @@ export function cellContact(cell: Cell, box: Box, hit: Point & { from?: Point; r
   return inside || nearest <= hit.radius ** 2 ? hit : null
 }
 
+// Trace the silhouette, cancelling edges shared by two surviving shards.
+// Insetting each polygon separately leaves a white grid over untouched art.
 export function remainder(cells: Cell[]) {
-  // Each path returns to the common origin over the same segment, so the
-  // even-odd fill supports separate islands without cutting through them.
-  return (
-    'polygon(evenodd,0% 0%,' +
-    cells
-      .map(({ vertices, center }) => {
-        const path = vertices.map((v) => percent(mix(v, center, 0.018)))
-        return [...path, path[0], '0% 0%'].join(',')
-      })
-      .join(',') +
-    ')'
-  )
+  const key = (v: Point) => Math.round(v.x * 1e6) + ',' + Math.round(v.y * 1e6)
+  const edges = new Map<string, { a: Point; b: Point }>()
+  for (const { vertices } of cells) {
+    let a = vertices.at(-1)!
+    for (const b of vertices) {
+      const from = key(a),
+        to = key(b)
+      if (from !== to && !edges.delete(to + '/' + from)) edges.set(from + '/' + to, { a, b })
+      a = b
+    }
+  }
+  const next = new Map<string, Point[]>()
+  for (const { a, b } of edges.values()) {
+    const id = key(a)
+    const out = next.get(id) ?? []
+    out.push(b)
+    next.set(id, out)
+  }
+  const paths = ['0% 0%']
+  for (const { a } of edges.values()) {
+    if (!next.get(key(a))?.length) continue
+    paths.push(percent(a))
+    let b = a
+    do {
+      const end = next.get(key(b))?.pop()
+      if (!end) break
+      b = end
+      paths.push(percent(b))
+    } while (key(b) !== key(a))
+    paths.push('0% 0%')
+  }
+  return 'polygon(evenodd,' + paths.join(',') + ')'
+}
+
+// Cut the loose material into thin textured chips. Sample a few per cell
+// so a large poster never creates hundreds of composited layers per strike.
+export function splinters(cell: Cell, box: Box, random = Math.random) {
+  const chips = []
+  const { vertices } = cell
+  const start = Math.floor(random() * vertices.length)
+  for (let i = 0; i < Math.min(3, vertices.length); i++) {
+    const index = (start + Math.floor((i * vertices.length) / 3)) % vertices.length
+    const a = vertices[index],
+      b = vertices[(index + 1) % vertices.length]
+    const center = mix(mix(a, b, 0.5), cell.center, 1 / 3)
+    const triangle = [a, b, cell.center]
+    const extent = Math.max(
+      ...triangle.map((v) =>
+        Math.hypot((v.x - center.x) * box.width, (v.y - center.y) * box.height),
+      ),
+    )
+    const size = Math.min(1, (3 + random() ** 1.6 * 11) / extent)
+    chips.push({ center, vertices: triangle.map((v) => mix(center, v, size)) })
+  }
+  return chips
 }
 
 export type Debris = {

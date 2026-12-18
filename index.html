@@ -14,6 +14,7 @@
     <link rel="preload" as="image" href="demo/silksong.png" />
     <link rel="icon" href="demo/mask.svg" />
     <link rel="preload" as="font" href="demo/fonts/dm-sans.woff2" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="src/frost.css" />
     <link rel="stylesheet" href="demo/home.css" />
     <script defer src="dist/hornet.js"></script>
     <script defer src="dist/home.js"></script>
@@ -42,7 +43,7 @@
     </svg>
 
     <header>
-      <a class="brand" href="./"><img src="demo/mask.svg" alt="" />hornet<span>.ts</span></a>
+      <a class="brand" href="./">hornet<span>.ts</span></a>
       <nav aria-label="Main">
         <a href="article.html"
           ><span>Article</span> Demo <svg class="out"><use href="#arrow" /></svg
@@ -140,100 +141,115 @@
         >Buy Silksong <svg class="out"><use href="#arrow" /></svg
       ></a>
     </footer>
-    <dialog id="install" aria-labelledby="install-title">
-      <form method="dialog">
-        <button aria-label="Close">
-          <svg><use href="#cross" /></svg>
-        </button>
-      </form>
-      <h2 id="install-title">Get bookmarklet</h2>
-      <ol>
-        <li>
-          <strong>Show your bookmarks bar.</strong> Press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> +
-          <kbd>B</kbd> in Chrome or Edge. Use <kbd>⌘</kbd> instead of Ctrl on Mac.
-        </li>
-        <li>
-          <strong>Drag this button to the bar.</strong> Or copy the code and paste it into the URL
-          field of a new bookmark.
-          <div class="actions" data-silk-protect>
-            <a
-              id="bookmark"
-              class="btn primary"
-              draggable="true"
-              title="Drag to your bookmarks bar or click to copy"
-              ><svg viewBox="0 0 20 20" stroke-width="3">
-                <path d="M6 4h.1M6 10h.1M6 16h.1M13 4h.1M13 10h.1M13 16h.1" /></svg
-              >hornet.ts</a
-            >
-            <button data-copy="bookmark">
-              <svg><use href="#copy" /></svg>Copy code
-            </button>
-          </div>
-        </li>
-        <li>
-          <strong>Open a site and click the bookmark.</strong> Press J to slash. Click the bookmark
-          again to remove Hornet and repair the page.
-        </li>
-      </ol>
-      <p class="note">
-        Some sites block bookmarklets. Try the <a href="article.html">encyclopedia demo</a> or
-        <a href="https://github.com/jakiestfu/hornet/blob/main/GUIDE.md#browser-extension"
-          >browser extension</a
-        >.
-      </p>
+    <dialog class="frost" id="install" aria-labelledby="install-title">
+      <div class="guide">
+        <div class="wordmark">hornet<span>.ts</span></div>
+        <form method="dialog">
+          <button aria-label="Close">
+            <svg><use href="#cross" /></svg>
+          </button>
+        </form>
+        <h2 id="install-title">Get bookmarklet</h2>
+        <ol>
+          <li>
+            <strong>Show your bookmarks bar.</strong> Press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> +
+            <kbd>B</kbd> in Chrome or Edge. Use <kbd>⌘</kbd> instead of Ctrl on Mac.
+          </li>
+          <li>
+            <strong>Drag this button to the bar.</strong> Or copy the code and paste it into the URL
+            field of a new bookmark.
+            <div class="actions" data-silk-protect>
+              <a
+                id="bookmark"
+                class="btn primary"
+                draggable="true"
+                title="Drag to your bookmarks bar or click to copy"
+                ><svg viewBox="0 0 20 20" stroke-width="3">
+                  <path d="M6 4h.1M6 10h.1M6 16h.1M13 4h.1M13 10h.1M13 16h.1" /></svg
+                >hornet.ts</a
+              >
+              <button data-copy="bookmark">
+                <svg><use href="#copy" /></svg>Copy code
+              </button>
+            </div>
+          </li>
+          <li>
+            <strong>Open a site and click the bookmark.</strong> Press J to slash. Click the
+            bookmark again to remove Hornet and repair the page.
+          </li>
+        </ol>
+        <p class="note">
+          Some sites block bookmarklets. Try the <a href="article.html">encyclopedia demo</a> or
+          <a href="https://github.com/jakiestfu/hornet/blob/main/GUIDE.md#browser-extension"
+            >browser extension</a
+          >.
+        </p>
 
-      <p class="note" role="status"></p>
+        <p class="note" role="status"></p>
+      </div>
     </dialog>
-    <dialog id="embed" aria-labelledby="embed-title">
-      <form method="dialog">
-        <button aria-label="Close">
-          <svg><use href="#cross" /></svg>
-        </button>
-      </form>
-      <h2 id="embed-title">Embed Hornet</h2>
-      <p>
-        Drop this script into your HTML. Hornet can explore the whole page and break content inside
-        <code>&lt;main&gt;</code>.
-      </p>
-      <figure data-silk-protect>
-        <code id="snippet"></code>
-        <button data-copy="snippet" aria-label="Copy embed code">
-          <svg><use href="#copy" /></svg>
-        </button>
-      </figure>
-      <a class="repo" href="https://github.com/jakiestfu/hornet/blob/main/GUIDE.md#embed"
-        >Read the TypeScript docs <svg class="out"><use href="#arrow" /></svg
-      ></a>
+    <dialog class="frost" id="embed" aria-labelledby="embed-title">
+      <div class="guide">
+        <div class="wordmark">hornet<span>.ts</span></div>
+        <form method="dialog">
+          <button aria-label="Close">
+            <svg><use href="#cross" /></svg>
+          </button>
+        </form>
+        <h2 id="embed-title">Embed Hornet</h2>
+        <p>
+          Drop this script into your HTML. Hornet can explore the whole page and break content
+          inside
+          <code>&lt;main&gt;</code>.
+        </p>
+        <figure data-silk-protect>
+          <code id="snippet"></code>
+          <button data-copy="snippet" aria-label="Copy embed code">
+            <svg><use href="#copy" /></svg>
+          </button>
+        </figure>
+        <a class="repo" href="https://github.com/jakiestfu/hornet/blob/main/GUIDE.md#embed"
+          >Read the TypeScript docs <svg class="out"><use href="#arrow" /></svg
+        ></a>
 
-      <p class="note" role="status"></p>
+        <p class="note" role="status"></p>
+      </div>
     </dialog>
-    <dialog id="moves" aria-labelledby="moves-title">
-      <form method="dialog">
-        <button aria-label="Close controls">
-          <svg><use href="#cross" /></svg>
-        </button>
-      </form>
-      <h2 id="moves-title">Controls<span>.</span></h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Action</th>
-            <th>Keyboard</th>
-            <th>Gamepad</th>
-          </tr>
-        </thead>
-        <tbody></tbody>
-      </table>
-      <p class="note">Click Hornet for settings. Press R to restore this page and float back in.</p>
+    <dialog class="frost" id="moves" aria-labelledby="moves-title">
+      <div class="guide">
+        <div class="wordmark">hornet<span>.ts</span></div>
+        <form method="dialog">
+          <button aria-label="Close controls">
+            <svg><use href="#cross" /></svg>
+          </button>
+        </form>
+        <h2 id="moves-title">Controls<span>.</span></h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Action</th>
+              <th>Keyboard</th>
+              <th>Gamepad</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <p class="note">
+          Click Hornet for settings. Press R to restore this page and float back in.
+        </p>
+      </div>
     </dialog>
-    <dialog id="manual" aria-label="Copy manually">
-      <form method="dialog">
-        <button aria-label="Close">
-          <svg><use href="#cross" /></svg>
-        </button>
-      </form>
-      <p>Copy the selected code.</p>
-      <textarea readonly aria-label="Code"></textarea>
+    <dialog class="frost" id="manual" aria-label="Copy manually">
+      <div class="guide">
+        <div class="wordmark">hornet<span>.ts</span></div>
+        <form method="dialog">
+          <button aria-label="Close">
+            <svg><use href="#cross" /></svg>
+          </button>
+        </form>
+        <p>Copy the selected code.</p>
+        <textarea readonly aria-label="Code"></textarea>
+      </div>
     </dialog>
     <div id="touch">
       <button data-action="left" aria-label="Left">←</button

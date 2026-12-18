@@ -41,6 +41,10 @@ Run `pnpm run build` to generate both local packages. Click the toolbar icon onc
 
 The extension uses [activeTab](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab) and scripting on demand. It bundles the character and sounds locally and sends no page data to a server. Browser-internal and other protected pages may disallow injection. The packages are unsigned local builds.
 
+### Dialog appearance
+
+Click Hornet to open settings. The dialog uses six levels of backdrop blur and switches text color based on the page background. To change the tint, set `--hornet-dialog-tint` on `hornet-character`. Use `transparent` for blur alone. Reduced transparency and forced colors use a solid surface.
+
 ### Explicit custom element
 
 For programmatic control, place the element yourself. Add `playground="main"` for automatic article interaction, or attach the adapter manually as described below.
@@ -70,7 +74,7 @@ For a custom target, confirm contact during the synchronous `silk-strike` event 
 
 ### Destructible articles
 
-The optional [page adapter](src/playground.ts) works on a static HTML subtree after layout. It turns top and bottom borders on common article blocks into breakable platforms. It wraps words and splits only the words a strike reaches into individual characters. Inline images act as one-way platforms. Jump onto their top edges, drop through them or catch them with Clawline. A chipped top loses support where the pieces fell away. CSS background images with a URL can also break, but you can pass through them. Each swing chips four of twenty irregular pieces. Pieces spin and bounce off ledges and the floor. Holes no longer take damage or support a pogo. The original node stays in place to preserve layout and is revealed on restore. The adapter also looks for large changes in solid background color, including a footer outside the main article. It samples the middle of each edge on blocks at least half a viewport wide and 48 CSS pixels tall. An RGB distance of 80 or more creates a platform. This heuristic skips gradients and fixed or sticky layers. Use `data-silk-platform` for precise placement.
+The optional [page adapter](src/playground.ts) works on a static HTML subtree after layout. It turns top and bottom borders on common article blocks into breakable platforms. It wraps words and splits only the words a strike reaches into individual characters. Climb either side of an inline image or catch a corner with Clawline. From the top, press **Down + Jump** to land on the bottom edge. Repeat to drop through it. Chipping away an edge removes its support. CSS background images with a URL can also break, but you can pass through them. Each swing breaks off a cluster of shards at the point of impact. They spin and bounce off ledges and the floor. Holes no longer take damage or support a pogo. The original node stays in place to preserve layout and is revealed on restore. The adapter also looks for large changes in solid background color, including a footer outside the main article. It samples the middle of each edge on blocks at least half a viewport wide and 48 CSS pixels tall. An RGB distance of 80 or more creates a platform. This heuristic skips gradients and fixed or sticky layers. Use `data-silk-platform` for precise placement.
 
 If artwork fades past its container, mark the container with `data-silk-hitbox` to limit strikes to its bounds. Use `data-silk-protect` on images that should stay intact. Add `data-silk-protect` to exclude any subtree. Forms and editable regions are skipped.
 

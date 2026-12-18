@@ -14,7 +14,7 @@ This is a TypeScript adaptation for a webpage. The playable art is from the supp
 | Idle, run, ground dash, sprint, landing, airborne, double jump, cling, slide, scramble | Compared normalized silhouettes against exported frames. Duplicate atlas IDs can share the same rectangle. The file named lwalk in the reference is the Run clip. Airborne timing is adapted to the browser arc. |
 | Slash, alternate, up, down, recovery and Clawline | Compared body and effect layers against exported sequences. The forward needle stops at a page edge or eligible corner. [Harpoon phases](https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/harpoon-timeline.json) place the throw at 150 ms, dash at 300 ms and catch at 400 ms. |
 | Taunt | [Taunt export](https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/tools/build_taunt.py) matched all 23 displayed frames at 24 fps, including holds. The two idle frames appended by that exporter are excluded. |
-| Walk, air dash, glide, soar, wall slash and secondary effects | Named, numbered sprite sets in the supplied sheets. Frame bounds are checked. Complete Unity timing, repeated frames and loops remain unverified. Wall jump reuses the airborne sequence. |
+| Walk, air dash, glide, wall slash and secondary effects | Named, numbered sprite sets in the supplied sheets. Frame bounds are checked. Complete Unity timing, repeated frames and loops remain unverified. Wall jump reuses the airborne sequence. |
 
 ## Physics
 
@@ -127,6 +127,12 @@ In the supplied revision, [Jump.WasPressed](https://github.com/ROWANIVERSON-debu
 ## Web rendering and contact audio
 
 The original idle frame (Knight 873) and lossless web atlas both contain 630 opaque pixels of `#79404b`. The [renderer](src/paint.ts) brightens red pigment on cached frames for visibility against dark backgrounds, leaving neutral pixels and opacity alone. This palette is an artistic adjustment. The supplied artwork does not specify the game's lighting or material settings.
+
+### Silk Soar playback
+
+[HeroController.cs](https://github.com/ROWANIVERSON-debug/decompiled-silksong/blob/f837dd3a2c4ee0f6a8dcb4dd1f3d54c586b50ff1/Assembly-CSharp/HeroController.cs#L8240-L8248) sends `DO MOVE` to the Super Jump PlayMaker FSM. [HeroAnimationController.cs](https://github.com/ROWANIVERSON-debug/decompiled-silksong/blob/f837dd3a2c4ee0f6a8dcb4dd1f3d54c586b50ff1/Assembly-CSharp/HeroAnimationController.cs#L423-L428) selects the fall clip on release. [Architect’s animation list](https://starshooter.gitbook.io/architect/architect-silksong/ids/animation-ids) and [SilkSoarDash’s animation constants](https://old.thunderstore.io/c/hollow-knight-silksong/p/NordicMods/SilkSoarDash/source/) distinguish Throw, Throw Wait, Jump Antic, Loop, Thread and Thread Loop. Neither gives the original serialized frame sequence or rates.
+
+[The web sampler](src/soar.ts) groups the numbered Knight sprites by their poses. After release, `Super_Jump0006–0010` play once, then `0011–0014` repeat at the existing 24 fps pull cadence. Only the cloak changes substantially across these four frames. A ceiling hit interrupts either phase. Frames `0015–0017` crouch during the existing 90 ms impact delay, then `0018–0020` loop on ascent. The silk effect uses the existing 30 fps cadence and cycles the travel sprites when its initial sequence ends or the pull begins, whichever happens first. These groupings and rates are approximations. Camera visibility and ceiling distance do not change the playback rate.
 
 Silk Soar considers the underside of each overhead platform in the needle's column alongside marked ceilings. On `soarHit`, the [sound bank](src/audio.ts) cancels the preparation, charge and throw sources before playing the needle impact. This lets the same clips fit short and long web surfaces.
 

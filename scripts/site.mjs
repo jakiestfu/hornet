@@ -3,6 +3,7 @@ import { build } from 'esbuild'
 import { mkdir, copyFile, cp } from 'node:fs/promises'
 const site = 'dist/site'
 await mkdir(site + '/demo', { recursive: true })
+await mkdir(site + '/src', { recursive: true })
 await build({
   entryPoints: ['demo/home.ts', 'demo/article.ts'],
   outdir: site + '/dist',
@@ -14,6 +15,7 @@ for (const file of [
   'index.html',
   'article.html',
   'LICENSE',
+  'src/frost.css',
   'demo/home.css',
   'demo/article.css',
   'demo/mask.svg',

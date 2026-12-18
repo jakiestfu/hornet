@@ -1,0 +1,79 @@
+.frost {
+  isolation: isolate;
+  border-radius: 23px;
+  box-shadow:
+    0 14px 52px #09061425,
+    0 3px 12px #09061414;
+  background: transparent;
+  color: var(--foreground, #fff8ef);
+}
+.blur-stack,
+.blur-stack > div {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.blur-stack {
+  z-index: -2;
+  inset: -20px;
+}
+.blur-stack > div {
+  -webkit-backdrop-filter: blur(var(--radius));
+  backdrop-filter: blur(var(--radius));
+  --ramp: transparent var(--start), black calc(var(--start) + 14px);
+  mask-image:
+    linear-gradient(to right, var(--ramp)), linear-gradient(to left, var(--ramp)),
+    linear-gradient(to bottom, var(--ramp)), linear-gradient(to top, var(--ramp));
+  mask-composite: intersect;
+}
+.nav-blur {
+  inset: 0 0 -42%;
+}
+.nav-blur > div {
+  mask-image: linear-gradient(to top, transparent var(--start), black calc(var(--start) + 21%));
+}
+.frost .blur-stack > div {
+  border-radius: 43px;
+}
+/* Tint and edge highlights sit above the blur, below the controls. */
+.frost::before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--hornet-dialog-tint, var(--wash, #100d124d));
+  box-shadow:
+    inset 0 1px 0 #ffffff27,
+    inset 0 0 0 1px #ffffff0d;
+}
+
+.wordmark {
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.065em;
+  margin: 0;
+}
+.wordmark span {
+  color: #ff4054;
+}
+@supports not (backdrop-filter: blur(1px)) {
+  .frost {
+    background: var(--solid, #100d11);
+    border-radius: 16px;
+  }
+  .blur-stack {
+    display: none;
+  }
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .frost {
+    background: var(--solid, #100d11);
+    border-radius: 16px;
+  }
+  .blur-stack {
+    display: none;
+  }
+}

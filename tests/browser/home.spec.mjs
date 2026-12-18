@@ -176,7 +176,16 @@ test('the fixed navbar blurs the hero as it scrolls underneath', async ({ page }
   await page.goto('/')
   const header = page.locator('header')
   await expect(header).toHaveCSS('position', 'fixed')
-  await expect(header).toHaveCSS('backdrop-filter', /blur\(/)
+  await expect(header).toHaveCSS('border-bottom-width', '0px')
+  await expect(header.locator('.brand')).toHaveText('hornet.ts')
+  await expect(header.locator('.brand img')).toHaveCount(0)
+  const layers = header.locator('.nav-blur > div')
+  await expect(layers).toHaveCount(6)
+  expect(
+    await layers.evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).backdropFilter)),
+  ).toEqual(['blur(0.75px)', 'blur(1.5px)', 'blur(3px)', 'blur(6px)', 'blur(12px)', 'blur(24px)'])
+  await expect(layers.first()).toHaveCSS('mask-image', /linear-gradient/)
+  await expect(layers.first()).toHaveCSS('pointer-events', 'none')
   await expect(header).toHaveCSS('background-image', 'none')
   expect(
     await page.evaluate(() => getComputedStyle(document.body, '::before').backgroundImage),
@@ -190,6 +199,26 @@ test('the fixed navbar blurs the hero as it scrolls underneath', async ({ page }
   })
   expect((await header.boundingBox()).y).toBe(0)
   expect((await page.locator('.art').boundingBox()).y).toBeLessThan(0)
+})
+
+test('settings keep the six blur levels with the tint disabled', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(() => {
+    const game = document.querySelector('hornet-character')
+    game.style.setProperty('--hornet-dialog-tint', 'transparent')
+    game.panel.open()
+  })
+  const surface = page.locator('hornet-character #surface')
+  await expect(surface.locator('#title')).toHaveText('hornet.ts')
+  const glass = surface.locator('.blur-stack > div')
+  await expect(glass).toHaveCount(6)
+  expect(await surface.evaluate((el) => getComputedStyle(el, '::before').backgroundColor)).toBe(
+    'rgba(0, 0, 0, 0)',
+  )
+  await expect(glass.last()).toHaveCSS('backdrop-filter', 'blur(24px)')
+  await expect(glass.first()).toHaveCSS('backdrop-filter', 'blur(0.75px)')
+  await page.keyboard.press('Escape')
+  await expect(surface).toBeHidden()
 })
 
 test('desktop, phone and tablet layouts fit the viewport', async ({ page }) => {

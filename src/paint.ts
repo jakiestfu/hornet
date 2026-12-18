@@ -2,6 +2,7 @@ import { Controller, apexHold, fastBind, hunter, throwAt } from './controller'
 import { BindParticles } from './bind-particles'
 import { ReboundPicker } from './rebound'
 import { clips } from './clips'
+import { soarBodyFrame, soarThreadFrame } from './soar'
 import texture from '../assets/hornet.webp'
 import frames from '../assets/frames.json'
 type Ctx = CanvasRenderingContext2D
@@ -23,6 +24,7 @@ function frame(name: Clip, time: number, fps: number, loop?: number) {
 // just the red pigment a brighter stage light. Keep neutrals and alpha intact.
 // Cache by frame so an idle character does no repeated pixel readback.
 const lit = new Map<number, HTMLCanvasElement | null>()
+const plantedOffset = new Map<number, number>()
 function litFrame(id: number, atlas: ImageBitmap) {
   if (lit.has(id)) return lit.get(id)
   const [x, y, w, h] = data[id]
@@ -33,6 +35,14 @@ function litFrame(id: number, atlas: ImageBitmap) {
   ctx.drawImage(atlas, x, y, w, h, 0, 0, w, h)
   const pixels = ctx.getImageData(0, 0, w, h)
   const bytes = pixels.data
+  // The feet pivot is 99 atlas pixels below the actor center. Measure once
+  // from the opaque silhouette, ignoring antialiasing and transparent padding.
+  for (let a = bytes.length - 1; a >= 3; a -= 4) {
+    if (bytes[a] < 110) continue
+    const sole = Math.floor(a / (4 * w)) + 1 - h / 2 - data[id][5]
+    plantedOffset.set(id, 99 - sole)
+    break
+  }
   let changed = false
   for (let i = 0; i < bytes.length; i += 4) {
     const pigment = bytes[i] - Math.max(bytes[i + 1], bytes[i + 2]) - 6
@@ -48,13 +58,14 @@ function litFrame(id: number, atlas: ImageBitmap) {
   return result
 }
 
-function sprite(c: Ctx, id: number) {
+function sprite(c: Ctx, id: number, planted = false) {
   if (!id || !sheet) return
   const [x, y, w, h, ox, oy] = data[id]
   // Sprite pivots are relative to the actor center. Atlas Y offsets point up.
   const tinted = litFrame(id, sheet)
-  if (tinted) c.drawImage(tinted, ox - w / 2, -oy - h / 2)
-  else c.drawImage(sheet, x, y, w, h, ox - w / 2, -oy - h / 2, w, h)
+  const top = -oy - h / 2 + (planted ? (plantedOffset.get(id) ?? 0) : 0)
+  if (tinted) c.drawImage(tinted, ox - w / 2, top)
+  else c.drawImage(sheet, x, y, w, h, ox - w / 2, top, w, h)
 }
 
 export class Painter {
@@ -85,7 +96,11 @@ export class Painter {
     }
     const age = t - this.changed
     const play = (name: Clip, fps: number, loop?: number, time = age) =>
-      sprite(c, frame(name, time, fps, loop))
+      sprite(
+        c,
+        frame(name, time, fps, loop),
+        m.grounded && (pose === 'idle' || pose === 'walk' || pose === 'mantleLand'),
+      )
     switch (pose) {
       case 'idle':
         if (this.transition === 'land' && age < 14 / 24) play('land', 24)
@@ -127,7 +142,7 @@ export class Painter {
         play('airborne', 18)
         break
       case 'fall':
-        if (m.holdingApex) sprite(c, clips.soar.at(-1)!)
+        if (m.holdingApex) sprite(c, clips.soarLoop.at(-1)!)
         else if (m.soarFallAge < apexHold + 7 / 18)
           play('soarFall', 18, undefined, m.soarFallAge - apexHold)
         else if (m.airSprinting) play('sprintAir', 17, 4)
@@ -178,17 +193,9 @@ export class Painter {
       case 'soar': {
         const cast = m.cast
         if (cast?.kind !== 'soar') break
-        const t = cast.age
-        if (t < throwAt) {
-          sprite(c, clips.soar[Math.floor((t / throwAt) * 6)])
-          play('soarCharge', 9 / throwAt, undefined, t)
-        } else if (t < cast.reelAt) {
-          // Keep the throw and recoil within the actual time of flight.
-          const i = Math.floor((12 * (t - throwAt)) / (cast.reelAt - throwAt))
-          sprite(c, clips.soar[6 + i])
-        } else {
-          play('soar', 24, 18, t - cast.reelAt + 18 / 24)
-        }
+        sprite(c, soarBodyFrame(cast))
+        if (cast.age < throwAt)
+          play('soarCharge', clips.soarCharge.length / throwAt, undefined, cast.age)
         break
       }
       case 'clawline':
@@ -251,18 +258,13 @@ export class Painter {
     }
     if (sheet && cast?.kind === 'soar' && cast.age >= throwAt) {
       const y = cast.tip.y
-      const elapsed = cast.age - throwAt
       const length = Math.max(0, m.y - 50 - y)
       const needleHeight = Math.min(114.5, length)
       const threadHeight = length - needleHeight
       c.save()
       c.translate(m.x, y)
       if (threadHeight > 0) {
-        const moving = cast.age >= cast.reelAt
-        const thread = moving
-          ? frame('soarTrail', cast.age - cast.reelAt, 30, 0)
-          : frame('soarCast', elapsed, 30)
-        const [sx, sy, w, h] = data[thread]
+        const [sx, sy, w, h] = data[soarThreadFrame(cast)]
         c.save()
         c.filter = this.silkFilter
         c.drawImage(sheet, sx, sy, w, h, -w * 0.25, needleHeight - 11, w * 0.5, threadHeight + 14)

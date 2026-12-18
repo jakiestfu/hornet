@@ -47,10 +47,13 @@ export const clips = {
   clawline: [1379, 1376, 1370, 1378, 1372, 1373, 1368, 1368, 1377, 1367],
   needle: [1374, 1371, 1369],
   thread: [1054, 1051, 1052, 1059, 1055, 1053, 1058],
-  soar: [
-    410, 393, 417, 400, 406, 382, 414, 384, 380, 404, 392, 407, 375, 416, 412, 394, 377, 381, 399,
-    411, 396,
-  ],
+  // Knight Super_Jump0000–0020, grouped by visible pose. The four
+  // Throw Wait sprites share the planted stance and only ripple the cloak.
+  soarAntic: [410, 393, 417, 400, 406, 382],
+  soarThrow: [414, 384, 380, 404, 392],
+  soarThrowWait: [407, 375, 416, 412],
+  soarJumpAntic: [394, 377, 381],
+  soarLoop: [399, 411, 396],
   verticalNeedle: [405],
   soarCharge: [0, 383, 378, 398, 376, 408, 401, 385, 402],
   soarCast: [

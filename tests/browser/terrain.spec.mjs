@@ -73,9 +73,16 @@ test('an inline image supports jumping, loses chipped edges and restores its pla
     g.input('attack', false)
   })
   await expect(page.locator('main img')).toHaveCSS('clip-path', /^polygon/)
-  await page.evaluate(() => place(190, 250))
+  await page.evaluate(() => {
+    const tops = g.world.platforms.filter((s) => s.imageEdge === 'top')
+    const hole = Array.from({ length: 360 }, (_, i) => 100.5 + i).filter(
+      (x) => !tops.some((s) => s.left * g.scale <= x && x <= s.right * g.scale),
+    )
+    if (!hole.length) throw Error('strike did not chip the top')
+    place(hole[Math.floor(hole.length / 2)], 250)
+  })
   await page.waitForFunction(() => m.grounded)
-  expect(await page.evaluate(() => m.y * g.scale)).toBeCloseTo(980)
+  expect(await page.evaluate(() => m.y * g.scale)).toBeCloseTo(540)
   await page.evaluate(() => {
     g.restore()
     place(190, 250)
@@ -105,4 +112,68 @@ test('a CSS image breaks separately from its contents and never catches a dive',
   await page.evaluate(() => g.restore())
   await expect(photo).toHaveCSS('background-image', /luna.svg/)
   await expect(photo.locator('span[aria-hidden]')).toHaveCount(0)
+})
+
+test('drop from the top to the bottom, keep the bottom on reflow, then drop out', async ({
+  page,
+}) => {
+  await page.evaluate(() => place(265, 250))
+  await page.waitForFunction(() => m.grounded)
+  await page.keyboard.down('s')
+  await page.keyboard.press('Space')
+  await page.waitForFunction(() => m.grounded && Math.abs(m.y * g.scale - 540) < 0.1)
+  await page.evaluate(() => {
+    document.querySelector('main img').style.height = '249.5px'
+    g.refresh()
+  })
+  expect(await page.evaluate(() => m.y * g.scale)).toBeCloseTo(569.5)
+  await page.keyboard.press('Space')
+  await page.waitForFunction(() => m.grounded && Math.abs(m.y * g.scale - 980) < 0.1)
+})
+
+for (const side of [-1, 1]) {
+  test('climb the image and step onto its top, side ' + side, async ({ page }) => {
+    const key = side === 1 ? 'd' : 'a'
+    await page.evaluate((side) => place(side === 1 ? 56 : 504, 420), side)
+    await page.keyboard.down(key)
+    await page.waitForFunction((side) => m.wall === side, side)
+    const x = await page.evaluate(() => {
+      g.refresh()
+      return (m.x + m.wall * 21) * g.scale
+    })
+    expect(x).toBeCloseTo(side === 1 ? 100 : 460)
+    await page.keyboard.down('w')
+    await page.keyboard.up(key)
+    await page.waitForFunction(() => m.grounded && !m.wall)
+    expect(await page.evaluate(() => m.y * g.scale)).toBeCloseTo(320)
+    const end = await page.evaluate(() => m.x * g.scale)
+    expect(end).toBeGreaterThan(100)
+    expect(end).toBeLessThan(460)
+  })
+}
+test('the feet follow the painted crop and ignore padding and letterboxing', async ({ page }) => {
+  const top = await page.evaluate(() => {
+    const img = document.querySelector('main img')
+    const crop = document.createElement('div')
+    crop.style.cssText =
+      'position:absolute;top:352.5px;left:115px;width:285px;height:160px;overflow:hidden'
+    img.replaceWith(crop)
+    crop.append(img)
+    img.style.cssText = 'top:-32px;left:-15px'
+    g.refresh()
+    place(200, 240)
+    return crop.getBoundingClientRect().top + scrollY
+  })
+  await page.waitForFunction(() => m.grounded)
+  expect(await page.evaluate(() => m.y * g.scale)).toBeCloseTo(top)
+  const bounds = await page.evaluate(() => {
+    const img = document.querySelector('main img')
+    img.parentElement.style.overflow = 'visible'
+    img.style.cssText =
+      'top:0;left:0;border:4px solid;padding:6px;object-fit:contain;width:120px;height:220px'
+    g.refresh()
+    const h = (120 * img.naturalHeight) / img.naturalWidth
+    return [m.y * g.scale, img.getBoundingClientRect().top + scrollY + 10 + (220 - h) / 2]
+  })
+  expect(bounds[0]).toBeCloseTo(bounds[1])
 })
