@@ -437,6 +437,10 @@ strong {
   width: 24px;
   height: 24px;
 }
+.keys[hidden],
+#touch[hidden] {
+  display: none;
+}
 .keys {
   flex: 1;
   justify-content: space-between;
@@ -653,10 +657,10 @@ footer span {
   }
 }
 @media (pointer: coarse) {
-  .keys {
+  #keyboard-keys {
     display: none;
   }
-  .controls {
+  .controls:has(#pad-keys[hidden]) {
     justify-content: center;
     align-items: end;
     padding-bottom: 7px;

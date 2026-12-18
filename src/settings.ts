@@ -1,4 +1,4 @@
-import { bindings as controlRows } from './bindings'
+import { bindingsFor } from './bindings'
 import type { CharacterRuntime } from './runtime'
 import css from './settings.css'
 import frost from './frost.css'
@@ -68,6 +68,7 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
   external('Buy Silksong', 'https://store.steampowered.com/app/1030300/Hollow_Knight_Silksong/')
   external('Visit Team Cherry', 'https://www.teamcherry.com.au/')
   external('GitHub', 'https://github.com/jakiestfu/hornet')
+  external('Feedback', 'https://github.com/jakiestfu/hornet/issues')
   make('p', footer, '', 'All Silksong material © Team Cherry.')
   make('p', footer, '', 'Unofficial fan project. No endorsement.')
   const bank = host.sounds
@@ -145,9 +146,7 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
     input('device').textContent = pad ? 'Gamepad · ' + host.padName : 'Keyboard'
     const list = dialog.querySelector('dl')!
     list.replaceChildren()
-    for (const [action, key, button] of controlRows) {
-      const value = pad ? button : key
-      if (!value) continue
+    for (const [action, value] of bindingsFor(pad)) {
       const dt = document.createElement('dt'),
         dd = document.createElement('dd')
       dt.textContent = action

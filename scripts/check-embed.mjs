@@ -38,8 +38,24 @@ async function inspect(page, host, extension) {
   await expect(page.locator('dialog canvas')).toHaveCount(1)
   await expect(page.locator('dialog #title')).toHaveText('hornet.ts')
   await expect(page.locator('#audio')).toBeChecked()
+  const edges = await page.locator('#config').evaluate((config) => {
+    const bounds = (el) => {
+      const { left, right } = el.getBoundingClientRect()
+      return [left, right]
+    }
+    return {
+      row: bounds(config.querySelector('label')),
+      tools: Array.from(config.querySelectorAll('#tools label, #anklets-hint'), bounds),
+      legend: bounds(config.querySelector('#tools legend')),
+    }
+  })
+  expect(edges.tools).toEqual([edges.row, edges.row, edges.row])
+  expect(edges.legend[0]).toBe(edges.row[0])
   await expect(page.locator('dialog input[type=file]')).toHaveCount(0)
-  await expect(page.locator('dialog a')).toHaveCount(3)
+  await expect(page.locator('dialog a')).toHaveCount(4)
+  const feedback = page.getByRole('link', { name: 'Feedback' })
+  await expect(feedback).toHaveAttribute('href', 'https://github.com/jakiestfu/hornet/issues')
+  await expect(feedback).toHaveAttribute('target', '_blank')
   await expect(page.getByRole('link', { name: 'GitHub' })).toHaveAttribute(
     'href',
     /^https:\/\/github\.com\//,

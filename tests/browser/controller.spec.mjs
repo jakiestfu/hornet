@@ -605,3 +605,40 @@ test('Tools keep grip and anklets together, and enhanced sprint plays silk foots
     ),
   ).toBe(1)
 })
+
+test('connecting a pad switches both guides and the quick controls while paused', async ({
+  page,
+}) => {
+  await page.goto('/#moves')
+  const table = page.locator('#moves table')
+  const keys = page.locator('.keys:visible')
+  await expect(table.locator('th')).toHaveText(['Action', 'Keyboard'])
+  await expect(table).toContainText('Shift + move')
+  await expect(keys).toContainText('Space')
+  await page.evaluate(() => (pad.connected = true))
+  await expect(table.locator('th')).toHaveText(['Action', 'Gamepad'])
+  await expect(table).toContainText('RT / R2')
+  await expect(table).not.toContainText('Shift')
+  await expect(table).not.toContainText('Space')
+  await expect(keys).toHaveCount(1)
+  await expect(keys).toContainText('RT')
+  await expect(keys).not.toContainText('Space')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('hornet-character')).toHaveJSProperty('paused', false)
+  await page.evaluate(() => (pad.buttons[9].pressed = true))
+  await expect(page.locator('#panel')).toBeVisible()
+  await page.evaluate(() => {
+    pad.buttons[9].pressed = false
+    pad.buttons[15].pressed = true
+  })
+  const dialog = page.locator('#bindings')
+  await expect(dialog).toBeVisible()
+  await expect(dialog).toContainText('Test pad')
+  await expect(dialog).toContainText('RT / R2')
+  await expect(dialog).not.toContainText('Space')
+  await page.evaluate(() => (pad.connected = false))
+  await expect(dialog).toContainText('Space')
+  await expect(dialog).not.toContainText('RT / R2')
+  await expect(keys).toContainText('Space')
+  await expect(table.locator('th')).toHaveText(['Action', 'Keyboard'])
+})

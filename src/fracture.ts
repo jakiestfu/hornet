@@ -59,13 +59,14 @@ export function fracture(width: number, height: number, random = Math.random): C
 }
 
 // Sweep the diving point through the convex cell, or test a slash circle
-// against its edges. Return the first contact on a dive.
+// against its edges. Return the first dive contact or closest point on solid art.
 export function cellContact(cell: Cell, box: Box, hit: Point & { from?: Point; radius: number }) {
   const start = hit.from ?? hit
   let enter = 0,
     exit = 1,
     inside = true,
     nearest = Infinity
+  let contact: Point | null = null
   let a = pixel(cell.vertices.at(-1)!, box)
   for (const vertex of cell.vertices) {
     const b = pixel(vertex, box),
@@ -80,13 +81,19 @@ export function cellContact(cell: Cell, box: Box, hit: Point & { from?: Point; r
     } else if (db < 0) {
       inside = false
       const t = Math.min(1, Math.max(0, dot(delta(hit, a), v) / dot(v, v)))
-      const d = delta(hit, mix(a, b, t))
-      nearest = Math.min(nearest, dot(d, d))
+      const point = mix(a, b, t)
+      const d = delta(hit, point)
+      const distance = dot(d, d)
+      if (distance < nearest) {
+        contact = point
+        nearest = distance
+      }
     }
     a = b
   }
   if (hit.from) return enter <= exit ? mix(start, hit, enter) : null
-  return inside || nearest <= hit.radius ** 2 ? hit : null
+  if (inside) return hit
+  return nearest <= hit.radius ** 2 ? contact : null
 }
 
 // Trace the silhouette, cancelling edges shared by two surviving shards.
@@ -126,25 +133,24 @@ export function remainder(cells: Cell[]) {
   return 'polygon(evenodd,' + paths.join(',') + ')'
 }
 
-// Cut the loose material into thin textured chips. Sample a few per cell
-// so a large poster never creates hundreds of composited layers per strike.
+// Split each removed cell into a broad chip and two lighter splinters.
+// Keep their texture coordinates anchored to the original image.
 export function splinters(cell: Cell, box: Box, random = Math.random) {
   const chips = []
   const { vertices } = cell
   const start = Math.floor(random() * vertices.length)
-  for (let i = 0; i < Math.min(3, vertices.length); i++) {
-    const index = (start + Math.floor((i * vertices.length) / 3)) % vertices.length
-    const a = vertices[index],
-      b = vertices[(index + 1) % vertices.length]
-    const center = mix(mix(a, b, 0.5), cell.center, 1 / 3)
-    const triangle = [a, b, cell.center]
+  for (let i = 0; i < 3; i++) {
+    const wedge = [cell.center]
+    const first = Math.floor((i * vertices.length) / 3)
+    const last = Math.floor(((i + 1) * vertices.length) / 3)
+    for (let j = first; j <= last; j++) wedge.push(vertices[(start + j) % vertices.length])
+    const center = wedge.reduce((mean, v, n) => mix(mean, v, 1 / (n + 1)))
     const extent = Math.max(
-      ...triangle.map((v) =>
-        Math.hypot((v.x - center.x) * box.width, (v.y - center.y) * box.height),
-      ),
+      ...wedge.map((v) => Math.hypot((v.x - center.x) * box.width, (v.y - center.y) * box.height)),
     )
-    const size = Math.min(1, (3 + random() ** 1.6 * 11) / extent)
-    chips.push({ center, vertices: triangle.map((v) => mix(center, v, size)) })
+    const radius = Math.min(extent, [10, 5, 2][i] + 4 * random())
+    const size = radius / extent
+    chips.push({ center, radius, vertices: wedge.map((v) => mix(center, v, size)) })
   }
   return chips
 }

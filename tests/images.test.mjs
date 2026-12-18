@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { imageEdges } from '../src/terrain.ts'
-import { fracture, remainder, splinters } from '../src/fracture.ts'
+import { cellContact, fracture, remainder, splinters } from '../src/fracture.ts'
 import { Controller, radius } from '../src/controller.ts'
 
 const box = { left: 35, top: 300, right: 235, bottom: 460 }
@@ -35,6 +35,28 @@ test('no internal grid in the silhouette, and chips stay small on a large photo'
           Math.hypot((p.x - center.x) * photo.width, (p.y - center.y) * photo.height) <= 14.001,
         )
   }
+})
+test('a glancing slash starts at the closest remaining edge and misses open space', () => {
+  const [cell] = fracture(200, 160, () => 0.5)
+  const area = { left: 20, top: 10, width: 200, height: 160 }
+  const graze = { x: 70, y: 32, radius: 10 }
+  assert.deepEqual(cellContact(cell, area, graze), { x: 60, y: 32 })
+  assert.deepEqual(cellContact(cell, area, { x: 63, y: 54, radius: 5 }), { x: 60, y: 50 })
+  assert.equal(cellContact(cell, area, { ...graze, radius: 9 }), null)
+})
+
+test('a chip separates into three sizes of textured debris', () => {
+  const area = { width: 800, height: 600 }
+  const [cell] = fracture(area.width, area.height, () => 0.5)
+  const pieces = splinters(cell, area, () => 0.5)
+  assert.deepEqual(
+    pieces.map((piece) => piece.radius),
+    [12, 7, 4],
+  )
+  for (const { vertices } of pieces)
+    for (const v of vertices) {
+      assert.ok(v.x >= 0 && v.x <= 1 && v.y >= 0 && v.y <= 1)
+    }
 })
 test('a slim gutter permits climbing, then releases Hornet when the wall breaks', () => {
   const world = { ...imageEdges(box, box), width: 800, height: 900 }

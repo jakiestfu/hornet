@@ -16,3 +16,10 @@ export const bindings = [
   ['Taunt', 'T', 'R3'],
   ['Settings', 'Click Hornet', 'Menu'],
 ] as const
+
+export function* bindingsFor(gamepad: boolean) {
+  for (const [action, key, button] of bindings) {
+    const value = gamepad ? button : key
+    if (value) yield [action, value] as const
+  }
+}

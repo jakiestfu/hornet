@@ -1,5 +1,5 @@
 import { progressiveBlur } from '../src/blur'
-import { bindings } from '../src/bindings'
+import { bindingsFor } from '../src/bindings'
 import type { HornetCharacter } from '../src/hornet'
 import type { Action } from '../src/controller'
 
@@ -51,10 +51,28 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy]')
     }
   }
 }
-for (const row of bindings) {
-  const tr = document.querySelector('tbody')!.insertRow()
-  for (const cell of row) tr.insertCell().textContent = cell || '—'
+function showBindings(pad: boolean) {
+  get('keyboard-keys').hidden = pad
+  get('pad-keys').hidden = !pad
+  get('touch').hidden = pad
+  get('device-name').textContent = pad ? 'Gamepad' : 'Keyboard'
+  get('reset').title = pad ? 'Reset page' : 'Reset page (R)'
+  get('slash-key').textContent = pad ? 'X or Square' : 'J'
+  get('controls-note').textContent = pad
+    ? 'Press Menu for settings. Use Reset to repair the page.'
+    : 'Click Hornet for settings. Press R to restore this page and float back in.'
+  const body = controls.querySelector('tbody')!
+  body.replaceChildren()
+  for (const [action, binding] of bindingsFor(pad)) {
+    const tr = body.insertRow()
+    tr.insertCell().textContent = action
+    tr.insertCell().textContent = binding
+  }
 }
+game.addEventListener('silk-gamepad', (event) =>
+  showBindings((event as CustomEvent<boolean>).detail),
+)
+showBindings(!!game.runtime.padName)
 
 const dialogs = [controls, get<HTMLDialogElement>('install'), get<HTMLDialogElement>('embed')]
 function show(dialog: HTMLDialogElement) {

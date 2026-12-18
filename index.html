@@ -4,12 +4,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#100d11" />
-    <title>hornet.ts — Slash the web as Hornet</title>
+    <title>hornet.ts | Slash the web as Hornet</title>
     <meta
       name="description"
       content="Play as Hornet from Hollow Knight: Silksong on the web. Slash text, break images and scale the page. Try the open-source TypeScript toy or install the bookmarklet."
     />
-    <meta property="og:title" content="hornet.ts — Slash the web as Hornet" />
+    <meta property="og:title" content="hornet.ts | Slash the web as Hornet" />
     <meta property="og:image" content="https://jakiestfu.github.io/hornet/demo/silksong.png" />
     <link rel="preload" as="image" href="demo/silksong.png" />
     <link rel="icon" href="demo/mask.svg" />
@@ -121,13 +121,21 @@
           <svg><use href="#pad" /></svg><span>All controls</span
           ><svg class="out"><use href="#arrow" /></svg>
         </button>
-        <div class="keys">
+        <div class="keys" id="keyboard-keys">
           <div><kbd>A</kbd><kbd>D</kbd> Move</div>
           <div><kbd>Space</kbd> Jump</div>
           <div><kbd>J</kbd> Slash</div>
           <div><kbd>K</kbd> Dash</div>
           <div><kbd>E</kbd> Clawline</div>
           <div><kbd>↓</kbd><kbd>E</kbd> Silk Soar</div>
+        </div>
+        <div class="keys" id="pad-keys" hidden>
+          <div><kbd>Stick</kbd> Move</div>
+          <div><kbd>A</kbd> Jump</div>
+          <div><kbd>X</kbd> Slash</div>
+          <div><kbd>RT</kbd> Dash</div>
+          <div><kbd>LB</kbd> Clawline</div>
+          <div><kbd>↓</kbd><kbd>LB</kbd> Silk Soar</div>
         </div>
       </section>
       <div class="ground" data-silk-floor aria-hidden="true"></div>
@@ -174,8 +182,9 @@
             </div>
           </li>
           <li>
-            <strong>Open a site and click the bookmark.</strong> Press J to slash. Click the
-            bookmark again to remove Hornet and repair the page.
+            <strong>Open a site and click the bookmark.</strong> Press
+            <span id="slash-key">J</span> to slash. Click the bookmark again to remove Hornet and
+            repair the page.
           </li>
         </ol>
         <p class="note">
@@ -228,15 +237,12 @@
           <thead>
             <tr>
               <th>Action</th>
-              <th>Keyboard</th>
-              <th>Gamepad</th>
+              <th id="device-name">Keyboard</th>
             </tr>
           </thead>
           <tbody></tbody>
         </table>
-        <p class="note">
-          Click Hornet for settings. Press R to restore this page and float back in.
-        </p>
+        <p class="note" id="controls-note"></p>
       </div>
     </dialog>
     <dialog class="frost" id="manual" aria-label="Copy manually">

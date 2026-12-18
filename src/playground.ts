@@ -194,7 +194,7 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
     }
   }
   const struck = new Set<HTMLElement>()
-  const debris = new Map<HTMLElement, Debris>()
+  const debris = new Map<HTMLElement, Debris & { life: number }>()
   let frame = 0,
     last = 0
   function tumble(now: number) {
@@ -202,23 +202,18 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
     last = now
     for (const [piece, d] of debris) {
       advance(d, game.world, dt)
-      if (d.age >= 0.86) {
+      const progress = d.age / d.life
+      if (progress >= 1) {
         piece.remove()
         debris.delete(piece)
         continue
       }
-      piece.style.transform =
-        'translate(' +
-        (d.x * game.scale - scrollX) +
-        'px,' +
-        (d.y * game.scale - scrollY) +
-        'px) rotate(' +
-        d.angle +
-        'deg) scale(' +
-        (1 - 0.82 * Math.pow(d.age / 0.86, 1.6)) +
-        ')'
-      piece.style.opacity = String(Math.min(1, (0.86 - d.age) * 3.6))
-      piece.style.filter = d.age < 0.07 ? 'brightness(' + (1 + 1.2 * (1 - d.age / 0.07)) + ')' : ''
+      const scale = 1 - 0.82 * progress ** 2
+      piece.style.transform = `translate(${d.x * game.scale - scrollX}px,${d.y * game.scale - scrollY}px) rotate(${d.angle}deg) scale(${scale})`
+      piece.style.opacity = String(Math.min(1, (1 - progress) * 4))
+      // A brief glint on the separating edges, with no flash on the intact image.
+      if (d.age < 0.09) piece.style.filter = `brightness(${1 + 1.6 * (1 - d.age / 0.09) ** 2})`
+      else if (piece.style.filter) piece.style.filter = ''
     }
     frame = debris.size ? requestAnimationFrame(tumble) : 0
   }
@@ -241,6 +236,7 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
     const removed = state.cells.splice(0, state.batch)
     if (state.cells.length > 64) state.batch = Math.min(16, state.batch + 1)
     const fragments = removed.flatMap((cell) => splinters(cell, rect))
+    const finishing = !state.cells.length
     for (const cell of fragments) {
       const piece = state.background ? document.createElement('span') : new Image()
       if (piece instanceof HTMLImageElement && img instanceof HTMLImageElement)
@@ -266,18 +262,21 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
         transform: 'translate(' + p.x + 'px,' + p.y + 'px)',
       })
       document.body.append(piece)
-      const angle = Math.atan2(p.y - contact.y, p.x - contact.x)
-      // Smaller chips scatter farther and turn faster than heavier ones.
+      // Fast slivers follow the slash. Heavier chips tumble out of the cut,
+      // stay visible through the first bounce and settle at different times.
+      const angle = Math.atan2(p.y - contact.y, p.x - contact.x) + (Math.random() - 0.5) * 0.6
       const bottom = Math.max(...cell.vertices.map((v) => v.y - cell.center.y)) * rect.height
-      const light = 1 - Math.min(1, bottom / 12)
-      const impulse = 95 + light * 245 + Math.random() * 110
+      const weight = cell.radius / 14
+      const impulse = (150 + Math.random() * 130) * (finishing ? 1.45 : 1)
+      const thrust = 90 + 340 * (1 - weight) ** 2
       debris.set(piece, {
         x,
         y,
-        vx: hit.dx * 130 + Math.cos(angle) * impulse,
-        vy: hit.dy * 130 - 155 - Math.random() * 130 + Math.sin(angle) * impulse,
+        vx: hit.dx * thrust + Math.cos(angle) * impulse,
+        vy: hit.dy * thrust - 180 - Math.random() * 145 + Math.sin(angle) * impulse,
         bottom: bottom / scale,
-        spin: (Math.random() - 0.5) * (740 + light * 1210),
+        spin: (Math.random() - 0.5) * (2050 - weight * 1300),
+        life: 0.33 + weight * 0.52 + Math.random() * 0.12,
         angle: 0,
         age: 0,
       })
@@ -307,7 +306,8 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
       return r.bottom >= 0 && r.top <= innerHeight
     })
     const hits = new Map<HTMLElement, DOMRect>()
-    const distance = (p: Point) => (hit.from ? Math.hypot(p.x - hit.from.x, p.y - hit.from.y) : 0)
+    const origin = hit.from ?? hit
+    const distance = (p: Point) => Math.hypot(p.x - origin.x, p.y - origin.y)
     for (const tile of lines) {
       if (broken.has(tile)) continue
       const rect = tile.getBoundingClientRect()

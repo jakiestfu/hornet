@@ -189,8 +189,7 @@ select:hover {
 }
 label,
 .value,
-.picker,
-nav {
+.picker {
   display: flex;
   align-items: center;
 }
@@ -315,13 +314,18 @@ footer {
   color: var(--subtle);
 }
 nav {
+  display: grid;
+  grid-template-columns: auto auto;
   font-size: 12px;
   justify-content: space-between;
   margin-bottom: 10px;
-  gap: 4px;
-  flex-wrap: wrap;
+  gap: 8px;
+}
+nav a:nth-child(even) {
+  justify-self: end;
 }
 nav a {
+  width: fit-content;
   color: var(--foreground);
   font-weight: 600;
   text-decoration: none;
@@ -336,8 +340,8 @@ nav a:focus-visible {
   min-width: 0;
   border: 0;
   border-top: 1px solid var(--line);
-  padding-top: 8px;
-  margin-top: 10px;
+  padding: 8px 0 0;
+  margin: 10px 0 0;
 }
 #tools legend {
   float: left;

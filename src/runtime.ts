@@ -223,7 +223,8 @@ export class CharacterRuntime {
   }
   private poll() {
     let pad: Gamepad | null = null
-    if (this.gamepad && !document.hidden && document.hasFocus()) {
+    const active = !document.hidden && document.hasFocus()
+    if (this.gamepad && active) {
       try {
         pad =
           Array.from(navigator.getGamepads?.() ?? []).find(
@@ -233,10 +234,12 @@ export class CharacterRuntime {
         /* A cross-origin iframe may not have gamepad permission. */
       }
     }
-    const name = pad?.id ?? ''
+    // Losing focus releases held buttons without changing the displayed layout.
+    const name = !active && this.gamepad ? this.padName : pad ? pad.id || 'Controller' : ''
     if (this.padName !== name) {
       this.padName = name
       if (this.panel.dialog.open) this.panel.controls()
+      this.element.dispatchEvent(new CustomEvent('silk-gamepad', { detail: !!name }))
     }
     const { actions, menu } = readPad(pad)
     // A polled gamepad may not count as user activation. Retry once per
