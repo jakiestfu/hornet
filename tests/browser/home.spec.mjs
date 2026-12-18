@@ -172,6 +172,26 @@ test('saved bookmark runs across origins, toggles off and restores original mark
   await expect(page.locator('hornet-character')).toHaveCount(1)
 })
 
+test('the fixed navbar blurs the hero as it scrolls underneath', async ({ page }) => {
+  await page.goto('/')
+  const header = page.locator('header')
+  await expect(header).toHaveCSS('position', 'fixed')
+  await expect(header).toHaveCSS('backdrop-filter', /blur\(/)
+  await expect(header).toHaveCSS('background-image', 'none')
+  expect(
+    await page.evaluate(() => getComputedStyle(document.body, '::before').backgroundImage),
+  ).toBe('none')
+  // The demo normally fits one screen. Give the hero room to scroll.
+  await page.evaluate(() => {
+    document.querySelector('hornet-character').paused = true
+    document.body.style.overflow = 'visible'
+    document.body.style.height = '200vh'
+    window.scrollTo(0, 180)
+  })
+  expect((await header.boundingBox()).y).toBe(0)
+  expect((await page.locator('.art').boundingBox()).y).toBeLessThan(0)
+})
+
 test('desktop, phone and tablet layouts fit the viewport', async ({ page }) => {
   await page.goto('/')
   await page.evaluate(() => document.fonts.ready)
@@ -194,6 +214,9 @@ test('desktop, phone and tablet layouts fit the viewport', async ({ page }) => {
     ).toEqual([width, height])
     const headline = await page.locator('h1').boundingBox()
     expect(headline.width).toBeLessThan(width)
+    const header = await page.locator('header').boundingBox()
+    expect(headline.y).toBeGreaterThan(header.height)
+    expect((await page.locator('.art').boundingBox()).y).toBeLessThan(header.height)
     const ledge = await page.locator('.start').boundingBox()
     const buttons = await page.locator('.intro .actions').boundingBox()
     // In the two-column layout the actions sit beside the landing spot.
