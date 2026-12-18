@@ -1,0 +1,18 @@
+export const bindings = [
+  ['Run', 'A / D or ← →', 'Stick / D-pad'],
+  ['Walk', 'Shift + move', ''],
+  ['Jump / double', 'Space', 'A / Cross'],
+  ['Glide', 'Hold next jump', 'Hold next jump'],
+  ['Drop through', '↓ + Space', '↓ + A / Cross'],
+  ['Dash', 'K', 'RT / R2'],
+  ['Sprint', 'Hold K', 'Hold RT / R2'],
+  ['Wall scramble', 'Toward wall + K', 'Toward wall + RT'],
+  ['Climb / let go', 'W / S or ↑ / ↓', '↑ / ↓'],
+  ['Attack / aim', 'J + direction', 'X / Square + direction'],
+  ['Pogo in air', '↓ + J', '↓ + X / Square'],
+  ['Clawline', 'E', 'LT or LB / L2 or L1'],
+  ['Silk Soar', '↓ + E', '↓ + LT or LB / L2 or L1'],
+  ['Fast Bind', 'B', 'B / Circle'],
+  ['Taunt', 'T', 'R3'],
+  ['Settings', 'Click Hornet', 'Menu'],
+] as const

@@ -1,0 +1,287 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  color: #202a2c;
+  background: #fff;
+  font:
+    16px/1.64 Arial,
+    Helvetica,
+    sans-serif;
+  --rule: #abb9b8;
+  --link: #236097;
+}
+body {
+  overflow-x: clip;
+  margin: 0;
+}
+a {
+  color: var(--link);
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+.mast,
+main,
+footer {
+  max-width: 1390px;
+  padding-inline: 4.5%;
+  margin: auto;
+}
+.mast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 90px;
+  border-bottom: 1px solid #dce3e2;
+}
+.brand,
+.actions,
+.actions button {
+  display: flex;
+  align-items: center;
+}
+.brand {
+  gap: 12px;
+  color: #192e2d;
+  font:
+    small-caps 33px/1 Georgia,
+    serif;
+}
+.brand:hover {
+  text-decoration: none;
+}
+.brand svg {
+  width: 49px;
+  color: #305b51;
+}
+.brand small {
+  display: block;
+  font:
+    12px/1.7 Georgia,
+    serif;
+  letter-spacing: 0.32px;
+}
+.actions {
+  gap: 23px;
+  font-size: 14px;
+}
+button {
+  cursor: pointer;
+  background: #f7f9f8;
+  color: #204942;
+  border: 1px solid #9bafa8;
+  border-radius: 5px;
+  gap: 8px;
+  padding: 9px 13px;
+  font: inherit;
+}
+button:hover {
+  background: #edf4ef;
+}
+main {
+  display: grid;
+  grid-template-columns: clamp(150px, 14vw, 220px) minmax(0, 1fr);
+  gap: 4.2%;
+  padding-top: 35px;
+}
+nav {
+  position: sticky;
+  top: 24px;
+  align-self: start;
+  margin-top: 62px;
+  font-size: 14px;
+}
+nav h3 {
+  margin: 0 0 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--rule);
+  font-size: 15px;
+}
+nav a {
+  display: block;
+  padding: 5px 0;
+}
+.trail {
+  font-size: 13px;
+  color: #596966;
+}
+.trail .separator {
+  color: #889698;
+  margin: 0 7px;
+}
+h1,
+h2 {
+  font:
+    normal 42px/1.24 Georgia,
+    serif;
+  letter-spacing: -0.025em;
+  color: #172327;
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 6px;
+  margin: 9px 0 20px;
+}
+h2 {
+  font-size: 29px;
+  margin-top: 30px;
+  display: flow-root;
+  scroll-margin-top: 115px;
+}
+p {
+  margin: 0 0 16px;
+}
+sup {
+  font-size: 0.7em;
+  line-height: 0;
+}
+aside {
+  width: clamp(250px, 30%, 325px);
+  float: right;
+  margin: 3px 0 24px 32px;
+  background: #fbfcfa;
+  border: 1px solid #a5b5b2;
+  padding: 6px;
+  font-size: 14px;
+}
+aside h3 {
+  background: #dcebe2;
+  margin: 0;
+  text-align: center;
+  font:
+    bold 14px/2.3 Arial,
+    sans-serif;
+  color: #233933;
+}
+aside h3:first-child {
+  font:
+    600 21px/2 Georgia,
+    serif;
+}
+figure {
+  margin: 0;
+  padding: 12px;
+  text-align: center;
+}
+figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+figcaption,
+aside small {
+  font-size: 13px;
+  color: #485753;
+}
+aside dl {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
+  gap: 5px 10px;
+  padding: 0 12px;
+}
+dt {
+  font-weight: 600;
+}
+dd {
+  margin: 0;
+}
+.binomial {
+  text-align: center;
+  padding: 8px;
+  font:
+    18px Georgia,
+    serif;
+}
+.binomial small {
+  display: block;
+  margin-top: 3px;
+}
+ol {
+  padding-left: 22px;
+  font-size: 14px;
+}
+footer {
+  padding-block: 24px 80px;
+  font-size: 14px;
+  color: #556865;
+}
+@media (max-width: 1020px) {
+  main {
+    display: block;
+  }
+  nav {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  .mast {
+    height: 78px;
+  }
+  .brand {
+    font-size: 24px;
+    gap: 5px;
+  }
+  .brand svg {
+    width: 35px;
+  }
+  .brand small {
+    font-size: 9px;
+  }
+  .actions {
+    font-size: 12px;
+    gap: 10px;
+  }
+  .actions button {
+    padding: 7px;
+  }
+  .actions svg {
+    display: none;
+  }
+  main {
+    padding-top: 20px;
+  }
+  h1 {
+    font-size: 34px;
+  }
+  aside {
+    width: 40%;
+    margin: 3px 0 15px 14px;
+    font-size: 12px;
+  }
+  aside dl {
+    display: block;
+    padding: 0 5px;
+  }
+  dd {
+    margin-bottom: 6px;
+  }
+  aside h3 {
+    line-height: 1.3;
+    padding: 6px 0;
+  }
+  figure {
+    padding: 5px;
+  }
+  p {
+    font-size: 15px;
+  }
+}
+@media (max-width: 480px) {
+  .brand svg {
+    display: none;
+  }
+  .actions {
+    gap: 6px;
+  }
+  .brand small {
+    letter-spacing: 0;
+  }
+  .actions button {
+    font-size: 11px;
+  }
+}
+
+/* Make the supplied white silk visible on the paper background. */
+hornet-character {
+  --silk-thread-filter: brightness(0.26);
+}

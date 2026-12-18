@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#f8f6ef" />
+    <title>hornet.ts — Destroy websites with Hornet</title>
+    <meta
+      name="description"
+      content="Play as Hornet from Hollow Knight: Silksong on the web. Slash text, break images and scale the page. Try the open-source TypeScript toy or install the bookmarklet."
+    />
+    <meta property="og:title" content="hornet.ts — Destroy websites with Hornet" />
+    <meta property="og:image" content="https://jakiestfu.github.io/hornet/demo/hornet.png" />
+    <link rel="icon" href="demo/mask.svg" />
+    <link rel="preload" as="font" href="demo/fonts/anton.woff2" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="demo/home.css" />
+    <script defer src="dist/home.js"></script>
+  </head>
+  <body id="top">
+    <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="github" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          stroke="none"
+          d="M12 .7a11.5 11.5 0 0 0-3.64 22.42c.58.1.79-.25.79-.56v-2.14c-3.2.7-3.87-1.35-3.87-1.35-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.95.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.58.24 2.75.12 3.04.74.81 1.18 1.83 1.18 3.09 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.07.78 2.15v3.13c0 .31.21.67.8.55A11.5 11.5 0 0 0 12 .7Z"
+        />
+      </symbol>
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13" /></symbol>
+      <symbol id="mark" viewBox="0 0 24 24"><path d="M5 3h14v18l-7-5-7 5z" /></symbol>
+      <symbol id="pad" viewBox="0 0 24 24">
+        <path
+          d="M7 5h10q3.5 0 4.4 5l1.1 7q0 5-6-1h-9q-6 6-6 1l1.1-7Q3.5 5 7 5zM5.5 10.5h5m-2.5-2.5v5M15.5 11.5h.1m2.4-2.4h.1"
+        />
+      </symbol>
+      <symbol id="cross" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19" /></symbol>
+      <symbol id="copy" viewBox="0 0 24 24">
+        <rect x="8" y="8" width="13" height="13" rx="2" />
+        <path d="M15 5V3H3v12h2" />
+      </symbol>
+    </svg>
+    <header class="wrap">
+      <a class="brand" href="#top"><img src="demo/mask.svg" alt="" />hornet<span>.ts</span></a>
+      <nav aria-label="Main">
+        <a href="#install">Install</a>
+        <button data-controls>Controls</button>
+        <a class="repo" href="https://github.com/jakiestfu/hornet"
+          ><svg><use href="#github" /></svg>GitHub<svg class="out"><use href="#arrow" /></svg
+        ></a>
+      </nav>
+    </header>
+    <main class="wrap" data-silk-camera>
+      <section class="hero" aria-labelledby="headline">
+        <div class="intro">
+          <p data-silk-protect class="tag">Open-source web toy</p>
+          <h1 id="headline">
+            Destroy<br /><span id="target">websites<span class="dot">.</span></span
+            ><i class="ledge" data-silk-platform aria-hidden="true"></i>
+          </h1>
+          <p class="lede">
+            Unleash Hornet from <em>Hollow Knight: Silksong</em> on the web. Slash through text,
+            shatter images, and climb the walls of any page.
+          </p>
+          <div class="actions" data-silk-protect>
+            <button class="btn primary" id="play">
+              <svg viewBox="0 0 20 20" fill="currentColor" stroke="none">
+                <path d="M4 2 18 10 4 18Z" /></svg
+              ><span>Play on this page</span>
+            </button>
+            <a class="btn" href="#install"
+              ><svg><use href="#mark" /></svg>Get bookmarklet</a
+            >
+          </div>
+        </div>
+        <img
+          class="art"
+          src="demo/hornet.png"
+          width="1402"
+          height="1122"
+          fetchpriority="high"
+          alt="Hornet lunges with her needle, trailing red silk and a looping thread."
+        />
+      </section>
+      <section class="keys" aria-label="Quick controls">
+        <strong
+          ><svg><use href="#pad" /></svg>Controls</strong
+        >
+        <span><kbd>A</kbd><kbd>D</kbd> Move</span>
+        <span><kbd>Space</kbd> Jump</span>
+        <span><kbd>J</kbd> Attack</span>
+        <span><kbd>K</kbd> Dash</span>
+        <span><kbd>E</kbd> Clawline</span>
+        <button data-controls>All controls <span>↗</span></button>
+      </section>
+      <section class="split" id="install">
+        <div>
+          <p data-silk-protect class="tag">Bookmarklet</p>
+          <h2>
+            Take Hornet<br />
+            with you<span>.</span>
+          </h2>
+          <p>
+            Save one bookmark to turn a webpage into a playground. Everything happens in your tab.
+          </p>
+        </div>
+        <div>
+          <ol>
+            <li>
+              <strong>Show your bookmarks bar.</strong> Press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> +
+              <kbd>B</kbd> in Chrome or Edge. Use <kbd>⌘</kbd> instead of Ctrl on Mac.
+            </li>
+            <li>
+              <strong>Drag this button to the bar.</strong> Or copy the code and paste it into the
+              URL field of a new bookmark.
+              <div class="actions" data-silk-protect>
+                <a
+                  id="bookmark"
+                  class="btn primary"
+                  draggable="true"
+                  title="Drag to your bookmarks bar or click to try here"
+                  ><svg viewBox="0 0 20 20" stroke-width="3">
+                    <path d="M6 4h.1M6 10h.1M6 16h.1M13 4h.1M13 10h.1M13 16h.1" /></svg
+                  >hornet.ts</a
+                >
+                <button data-copy="bookmark">
+                  <svg><use href="#copy" /></svg>Copy code
+                </button>
+              </div>
+            </li>
+            <li>
+              <strong>Open a site and click the bookmark.</strong> Press J to slash. Click the
+              bookmark again to remove Hornet and repair the page.
+            </li>
+          </ol>
+          <p class="note">
+            Some sites block bookmarklets. Try the <a href="article.html">encyclopedia demo</a> or
+            <a href="https://github.com/jakiestfu/hornet#browser-extension">browser extension</a>.
+          </p>
+        </div>
+      </section>
+      <section class="split" id="embed">
+        <div>
+          <p data-silk-protect class="tag">For developers</p>
+          <h2>Embed Hornet<span>.</span></h2>
+        </div>
+        <div>
+          <p>
+            Drop this script into your HTML. Hornet can explore the whole page and break content
+            inside <code>&lt;main&gt;</code>.
+          </p>
+          <figure data-silk-protect>
+            <code id="snippet"></code>
+            <button data-copy="snippet" aria-label="Copy embed code">
+              <svg><use href="#copy" /></svg>
+            </button>
+          </figure>
+          <a class="repo" href="https://github.com/jakiestfu/hornet#embed"
+            >Read the TypeScript docs <svg class="out"><use href="#arrow" /></svg
+          ></a>
+        </div>
+      </section>
+    </main>
+    <footer class="wrap">
+      <p>
+        Unofficial fan project by <a href="https://github.com/jakiestfu">jakiestfu</a>.<br />Hollow
+        Knight: Silksong, its characters, art and sounds © Team Cherry.
+      </p>
+      <nav aria-label="Credits">
+        <a href="https://store.steampowered.com/app/1030300/Hollow_Knight_Silksong/"
+          >Buy Silksong ↗</a
+        ><a href="https://www.teamcherry.com.au/">Team Cherry ↗</a>
+      </nav>
+    </footer>
+    <dialog id="moves" aria-labelledby="moves-title">
+      <form method="dialog">
+        <button aria-label="Close controls">
+          <svg><use href="#cross" /></svg>
+        </button>
+      </form>
+      <h2 id="moves-title">Controls<span>.</span></h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Action</th>
+            <th>Keyboard</th>
+            <th>Gamepad</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <p class="note">
+        Click Hornet for settings. On this page, press R to restore or Esc to stop.
+      </p>
+    </dialog>
+    <dialog id="manual" aria-label="Copy manually">
+      <form method="dialog">
+        <button aria-label="Close">
+          <svg><use href="#cross" /></svg>
+        </button>
+      </form>
+      <p>Copy the selected code.</p>
+      <textarea readonly aria-label="Code"></textarea>
+    </dialog>
+    <div id="session" hidden>
+      <button id="reset">Restore <kbd>R</kbd></button>
+      <button id="exit">Exit <kbd>Esc</kbd></button>
+    </div>
+    <div id="touch" hidden>
+      <button data-action="left" aria-label="Left">←</button
+      ><button data-action="right" aria-label="Right">→</button>
+      <button data-action="down" aria-label="Down">↓</button><button data-action="jump">Jump</button
+      ><button data-action="attack">Slash</button>
+    </div>
+    <div id="notice" role="status"></div>
+  </body>
+</html>

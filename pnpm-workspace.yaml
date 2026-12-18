@@ -1,0 +1,7 @@
+allowBuilds:
+  esbuild: true
+  # Use Sharp's platform binaries. Its install hook detects Homebrew libvips
+  # and switches to a local node-gyp build even when a binary is available.
+  sharp: false
+minimumReleaseAgeExclude:
+  - fast-check@4.11.1

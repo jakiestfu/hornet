@@ -1,0 +1,353 @@
+import {
+  advance,
+  cellContact,
+  fracture,
+  percent,
+  pixel,
+  remainder,
+  type Cell,
+  type Debris,
+} from './fracture'
+import type { CharacterRuntime } from './runtime'
+import type { Point, Impact } from './controller'
+type Hit = {
+  x: number
+  y: number
+  from?: Point
+  radius: number
+  dx: number
+  dy: number
+  impact: (kind: Impact, count?: number) => void
+  contact: (rect: DOMRect) => Point | null
+  bounce: (point: Point) => void
+}
+
+// Opt-in adapter for static article content. Keep navigation, editable regions and
+// controls intact. No innerHTML replacement, so links and listeners survive repair.
+export function playground(game: CharacterRuntime, root: HTMLElement) {
+  const cleanups: (() => void)[] = []
+  const broken = new Set<HTMLElement>()
+  const inFlight = new Set<HTMLElement>()
+  const lines: HTMLElement[] = []
+  const words: HTMLElement[] = []
+  const original = new Map<Text, Node[]>()
+  const exclude =
+    'script,style,noscript,template,iframe,form,input,textarea,button,select,svg,canvas,dialog,[role=textbox],[contenteditable],[data-silk-protect],hornet-character'
+  const images = [...root.querySelectorAll('img')].filter((img) => !img.closest(exclude))
+  const imageState = new Map<
+    HTMLImageElement,
+    { visibility: string; platform: string | null; clip: string; cells: Cell[] }
+  >()
+  for (const el of [
+    root,
+    ...root.querySelectorAll<HTMLElement>('h1,h2,h3,section,aside,figure,nav,div,p,header,footer'),
+  ]) {
+    if (el.closest(exclude)) continue
+    const css = getComputedStyle(el)
+    const borders = (['top', 'bottom'] as const)
+      .map((side) => ({
+        side,
+        color: css.getPropertyValue('border-' + side + '-color'),
+        width: parseFloat(css.getPropertyValue('border-' + side + '-width')),
+      }))
+      .filter((b) => b.width > 0 && b.color !== 'transparent' && b.color !== 'rgba(0, 0, 0, 0)')
+    if (!borders.length) continue
+    const saved = el.getAttribute('style')
+    cleanups.push(() =>
+      saved === null ? el.removeAttribute('style') : el.setAttribute('style', saved),
+    )
+    if (css.position === 'static') el.style.position = 'relative'
+    for (const { side, color, width } of borders) {
+      el.style.setProperty('border-' + side + '-color', 'transparent')
+      const count = Math.max(1, Math.ceil(el.clientWidth / 33))
+      for (let i = 0; i < count; i++) {
+        const tile = document.createElement('span')
+        tile.setAttribute('aria-hidden', 'true')
+        tile.setAttribute('data-silk-platform', '')
+        tile.style.cssText =
+          'position:absolute;pointer-events:none;' +
+          side +
+          ':-' +
+          width +
+          'px;left:' +
+          (i * 100) / count +
+          '%;width:calc(' +
+          100 / count +
+          '% + 0.4px);height:' +
+          width +
+          'px;background:' +
+          color
+        el.append(tile)
+        lines.push(tile)
+      }
+    }
+  }
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  const nodes: Text[] = []
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (n.textContent?.trim() && !n.parentElement?.closest(exclude)) nodes.push(n as Text)
+  }
+  // Wrap words once. Measure individual glyphs only when the needle reaches a word.
+  for (const node of nodes) {
+    const children = node.data
+      .split(/(\s+)/u)
+      .filter(Boolean)
+      .map((value) => {
+        if (!value.trim()) return document.createTextNode(value)
+        const word = document.createElement('span')
+        word.textContent = value
+        words.push(word)
+        return word
+      })
+    original.set(node, children)
+    node.replaceWith(...children)
+  }
+  function overlaps(r: DOMRect, hit: Hit) {
+    if (hit.dy === 1) return !!r.width && !!hit.contact(r)
+    const dx = Math.max(0, r.left - hit.x, hit.x - r.right)
+    const dy = Math.max(0, r.top - hit.y, hit.y - r.bottom)
+    return !!r.width && dx * dx + dy * dy <= hit.radius ** 2
+  }
+  function knock(el: HTMLElement, rect: DOMRect, hit: Hit) {
+    const css = getComputedStyle(el)
+    const fly = document.createElement('span')
+    fly.textContent = el.textContent
+    fly.setAttribute('aria-hidden', 'true')
+    fly.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483639;white-space:pre;'
+    Object.assign(fly.style, {
+      left: rect.left + 'px',
+      top: rect.top + 'px',
+      width: rect.width + 'px',
+      height: rect.height + 'px',
+      font: css.font,
+      lineHeight: rect.height + 'px',
+      color: css.color,
+      background: css.backgroundColor,
+    })
+    launch(fly, rect.x, hit)
+    el.style.visibility = 'hidden'
+    broken.add(el)
+  }
+  function launch(fly: HTMLElement, x: number, hit: Hit) {
+    document.body.append(fly)
+    inFlight.add(fly)
+    const vx = hit.dx * 210 + (x - hit.x) * 3,
+      vy = hit.dy * 150 - 155 - Math.random() * 100
+    const spin = (Math.random() - 0.5) * 840
+    const frames = Array.from({ length: 19 }, (_, i) => {
+      const t = i / 18
+      return {
+        transform:
+          'translate(' +
+          vx * t +
+          'px,' +
+          (vy * t + 840 * t * t) +
+          'px) rotate(' +
+          spin * t +
+          'deg)',
+        opacity: Math.min(1, (1 - t) * 4),
+      }
+    })
+    const anim = fly.animate(frames, { duration: 820 })
+    anim.onfinish = () => {
+      fly.remove()
+      inFlight.delete(fly)
+    }
+  }
+  const struck = new Set<HTMLImageElement>()
+  const debris = new Map<HTMLImageElement, Debris>()
+  let frame = 0,
+    last = 0
+  function tumble(now: number) {
+    const dt = game.paused ? 0 : Math.min(0.05, (now - last) / 1000)
+    last = now
+    for (const [piece, d] of debris) {
+      advance(d, game.world, dt)
+      if (d.age >= 1.35) {
+        piece.remove()
+        debris.delete(piece)
+        continue
+      }
+      piece.style.transform =
+        'translate(' +
+        (d.x * game.scale - scrollX) +
+        'px,' +
+        (d.y * game.scale - scrollY) +
+        'px) rotate(' +
+        d.angle +
+        'deg)'
+      piece.style.opacity = String(Math.min(1, (1.35 - d.age) * 4))
+    }
+    frame = debris.size ? requestAnimationFrame(tumble) : 0
+  }
+  function shatter(img: HTMLImageElement, rect: DOMRect, hit: Hit, contact: Point) {
+    struck.add(img)
+    const state = imageState.get(img)!
+    const css = getComputedStyle(img)
+    const distance = (cell: Cell) => {
+      const p = pixel(cell.center, rect)
+      return Math.hypot(p.x - contact.x, p.y - contact.y)
+    }
+    state.cells.sort((a, b) => distance(a) - distance(b))
+    const scale = game.scale
+    for (const cell of state.cells.splice(0, 4)) {
+      const piece = new Image()
+      piece.src = img.currentSrc || img.src
+      piece.setAttribute('aria-hidden', 'true')
+      const p = pixel(cell.center, rect)
+      const x = (p.x + scrollX) / scale,
+        y = (p.y + scrollY) / scale
+      piece.style.cssText =
+        'position:fixed;pointer-events:none;z-index:2147483639;max-width:none;margin:0;'
+      Object.assign(piece.style, {
+        left: rect.left - p.x + 'px',
+        top: rect.top - p.y + 'px',
+        width: rect.width + 'px',
+        height: rect.height + 'px',
+        objectFit: css.objectFit,
+        mixBlendMode: css.mixBlendMode,
+        objectPosition: css.objectPosition,
+        clipPath: 'polygon(' + cell.vertices.map(percent).join(',') + ')',
+        transformOrigin: percent(cell.center),
+        transform: 'translate(' + p.x + 'px,' + p.y + 'px)',
+      })
+      document.body.append(piece)
+      const angle = Math.atan2(p.y - contact.y, p.x - contact.x)
+      const impulse = 90 + Math.random() * 140
+      debris.set(piece, {
+        x,
+        y,
+        vx: hit.dx * 235 + Math.cos(angle) * impulse,
+        vy: hit.dy * 140 - 185 + Math.sin(angle) * impulse,
+        bottom: (Math.max(...cell.vertices.map((v) => v.y - cell.center.y)) * rect.height) / scale,
+        spin: (Math.random() - 0.5) * 1080,
+        angle: 0,
+        age: 0,
+      })
+    }
+    if (!frame) {
+      last = performance.now()
+      frame = requestAnimationFrame(tumble)
+    }
+    if (state.cells.length) img.style.clipPath = remainder(state.cells)
+    else {
+      img.style.visibility = 'hidden'
+      img.removeAttribute('data-silk-platform')
+      broken.add(img)
+    }
+  }
+  let candidates: HTMLElement[] | undefined
+  const invalidate = (e?: Event) => {
+    if (!e || (e as CustomEvent).detail.action === 'attack') struck.clear()
+    candidates = undefined
+  }
+  const strike = (e: Event) => {
+    const hit = (e as CustomEvent<Hit>).detail
+    candidates ??= words.filter((word) => {
+      const r = word.getBoundingClientRect()
+      return r.bottom >= 0 && r.top <= innerHeight
+    })
+    const hits = new Map<HTMLElement, DOMRect>()
+    for (const tile of lines) {
+      if (broken.has(tile)) continue
+      const rect = tile.getBoundingClientRect()
+      if (overlaps(rect, hit)) hits.set(tile, rect)
+    }
+    const targets = new Map<HTMLImageElement, { rect: DOMRect; point: Point }>()
+    for (const img of images) {
+      if (broken.has(img) || struck.has(img) || !img.naturalWidth) continue
+      const rect = img.getBoundingClientRect()
+      if (!rect.height || !overlaps(rect, hit) || getComputedStyle(img).visibility !== 'visible')
+        continue
+      if (!imageState.has(img))
+        imageState.set(img, {
+          visibility: img.style.visibility,
+          platform: img.getAttribute('data-silk-platform'),
+          clip: img.style.clipPath,
+          cells: fracture(rect.width, rect.height),
+        })
+      let point: Point | null = null
+      for (const cell of imageState.get(img)!.cells) {
+        const p = cellContact(cell, rect, hit)
+        if (p && (!point || p.y < point.y)) point = p
+      }
+      if (point) targets.set(img, { rect, point })
+    }
+    const tiles = hits.size
+    let contact: Point | null = null
+    if (hit.dy === 1) {
+      for (const { point } of targets.values()) if (!contact || point.y < contact.y) contact = point
+      for (const rect of hits.values()) {
+        const point = hit.contact(rect)
+        if (point && (!contact || point.y < contact.y)) contact = point
+      }
+    }
+    const near = candidates.filter((word) => overlaps(word.getBoundingClientRect(), hit))
+    for (const word of near) {
+      if (!word.children.length) {
+        word.replaceChildren(
+          ...Array.from(word.textContent ?? '', (ch) => {
+            const span = document.createElement('span')
+            span.textContent = ch
+            return span
+          }),
+        )
+      }
+    }
+    for (const word of near)
+      for (const el of word.children) {
+        const glyph = el as HTMLElement
+        if (broken.has(glyph)) continue
+        const rect = glyph.getBoundingClientRect()
+        if (overlaps(rect, hit)) hits.set(glyph, rect)
+      }
+    for (const [el, rect] of hits) {
+      el.removeAttribute('data-silk-platform')
+      knock(el, rect, hit)
+    }
+    for (const [img, { rect, point }] of targets) shatter(img, rect, hit, point)
+    if (hits.size > tiles) hit.impact('letter', hits.size - tiles)
+    if (tiles || targets.size) {
+      hit.impact('break')
+      if (contact) hit.bounce(contact)
+      game.refresh()
+    }
+  }
+  function restore() {
+    for (const el of inFlight) el.remove()
+    inFlight.clear()
+    cancelAnimationFrame(frame)
+    frame = 0
+    for (const piece of debris.keys()) piece.remove()
+    debris.clear()
+    for (const el of broken) el.style.visibility = ''
+    for (const [img, state] of imageState) {
+      img.style.clipPath = state.clip
+      img.style.visibility = state.visibility
+      if (state.platform !== null) img.setAttribute('data-silk-platform', state.platform)
+    }
+    imageState.clear()
+    broken.clear()
+    for (const tile of lines) tile.setAttribute('data-silk-platform', '')
+    invalidate()
+    game.refresh()
+  }
+  game.element.addEventListener('silk-strike', strike)
+  game.element.addEventListener('silk-action', invalidate)
+  game.refresh()
+  return {
+    restore,
+    dispose() {
+      game.element.removeEventListener('silk-strike', strike)
+      game.element.removeEventListener('silk-action', invalidate)
+      restore()
+      for (const [node, children] of original) {
+        children[0].parentNode?.insertBefore(node, children[0])
+        for (const child of children) child.parentNode?.removeChild(child)
+      }
+      for (const line of lines) line.remove()
+      for (const cleanup of cleanups) cleanup()
+      game.refresh()
+    },
+  }
+}

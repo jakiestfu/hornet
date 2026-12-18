@@ -1,0 +1,9 @@
+node_modules/
+.DS_Store
+assets/local-sounds.zip
+
+test-results/
+playwright-report/
+*.tgz
+
+dist/
