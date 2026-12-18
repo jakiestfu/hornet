@@ -205,6 +205,8 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
         width: rect.width + 'px',
         height: rect.height + 'px',
         objectFit: css.objectFit,
+        maskImage: css.maskImage,
+        maskComposite: css.maskComposite,
         mixBlendMode: css.mixBlendMode,
         objectPosition: css.objectPosition,
         clipPath: 'polygon(' + cell.vertices.map(percent).join(',') + ')',
@@ -260,6 +262,9 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
       const rect = img.getBoundingClientRect()
       if (!rect.height || !overlaps(rect, hit) || getComputedStyle(img).visibility !== 'visible')
         continue
+      // A decorative fade may extend beyond an image's playable area.
+      const hitbox = img.closest('[data-silk-hitbox]')
+      if (hitbox && !overlaps(hitbox.getBoundingClientRect(), hit)) continue
       if (!imageState.has(img))
         imageState.set(img, {
           visibility: img.style.visibility,

@@ -177,6 +177,8 @@ test('desktop, phone and tablet layouts fit the viewport', async ({ page }) => {
   await page.evaluate(() => document.fonts.ready)
   for (const [width, height] of [
     [320, 568],
+    [568, 320],
+    [768, 520],
     [390, 844],
     [844, 390],
     [768, 1024],
@@ -194,7 +196,17 @@ test('desktop, phone and tablet layouts fit the viewport', async ({ page }) => {
     expect(headline.width).toBeLessThan(width)
     const ledge = await page.locator('.start').boundingBox()
     const buttons = await page.locator('.intro .actions').boundingBox()
-    expect(buttons.y + buttons.height).toBeLessThan(ledge.y - 70)
+    // In the two-column layout the actions sit beside the landing spot.
+    const clearance = await page.evaluate(() => {
+      const game = document.querySelector('hornet-character')
+      game.refresh()
+      return game.scale
+    })
+    const center = ledge.x + ledge.width / 2
+    expect(buttons.x + buttons.width).toBeLessThanOrEqual(width)
+    expect(buttons.y + buttons.height).toBeLessThan(ledge.y)
+    if (buttons.x + buttons.width > center - 55 * clearance)
+      expect(buttons.y + buttons.height).toBeLessThan(ledge.y - 115 * clearance)
   }
 })
 test('touch controls can launch a jump and a slash after the automatic landing', async ({
@@ -229,9 +241,7 @@ test('touch controls can launch a jump and a slash after the automatic landing',
   }
 })
 
-test('a pogo rebounds from the center stone ledge with the tip at its upper edge', async ({
-  page,
-}) => {
+test('a pogo rebounds from the center divider with the tip at its upper edge', async ({ page }) => {
   await page.goto('/')
   await page.waitForFunction(() => document.querySelector('hornet-character').player.grounded)
   await page.evaluate(() => {
@@ -259,4 +269,25 @@ test('a pogo rebounds from the center stone ledge with the tip at its upper edge
     1,
   )
   await page.keyboard.up('s')
+})
+
+test('the illustration breaks in the foreground and resets with the page', async ({ page }) => {
+  await page.goto('/')
+  await page.waitForFunction(() => document.querySelector('hornet-character').player.grounded)
+  const art = page.locator('.art')
+  await page.keyboard.press('j')
+  await expect(page.locator('.hint')).toBeHidden()
+  await page.waitForFunction(() => !document.querySelector('hornet-character').player.attackTime)
+  await expect(art).toHaveCSS('clip-path', 'none')
+  await page.keyboard.down('d')
+  await page.waitForFunction(() => {
+    const game = document.querySelector('hornet-character')
+    return game.player.x * game.scale > innerWidth * 0.7
+  })
+  await page.keyboard.up('d')
+  await page.keyboard.press('j')
+  await expect(art).toHaveCSS('clip-path', /^polygon/)
+  await page.keyboard.press('r')
+  await expect(art).toHaveCSS('clip-path', 'none')
+  await expect(page.locator('.hint')).toBeVisible()
 })

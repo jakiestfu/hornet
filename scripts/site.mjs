@@ -17,9 +17,7 @@ for (const file of [
   'demo/home.css',
   'demo/article.css',
   'demo/mask.svg',
-  'demo/cavern.png',
-  'demo/cavern-portrait.png',
-  'demo/ledge.png',
+  'demo/silksong.png',
   'demo/luna.svg',
 ])
   await copyFile(file, site + '/' + file)

@@ -4,7 +4,7 @@
 
 ## Play
 
-Hornet floats onto the center platform automatically. Move with **A** and **D**, jump with **Space**, slash with **J**, dash with **K**, and use **E** for Clawline. Click Hornet for settings. Press **R** or click **Reset** to repair the page and replay her entrance. The controls, bookmarklet and embed dialogs pause the action.
+Hornet floats onto the center of the divider above the controls automatically. Move with **A** and **D**, jump with **Space**, slash with **J**, dash with **K**, and use **E** for Clawline. Click Hornet for settings. Press **R** or click **Reset** to repair the page and replay her entrance. The controls, bookmarklet and embed dialogs pause the action.
 
 Try dropping through the center platform with **Down + Space**. Once you land, hold **Down** and press **E** to catch the underside with Silk Soar. Move into a clear lane to reach the top of the page. On a touch screen, the **Silk** button serves as **E**.
 
@@ -70,7 +70,7 @@ For a custom target, confirm contact during the synchronous `silk-strike` event 
 
 ### Destructible articles
 
-The optional [page adapter](src/playground.ts) works on a static HTML subtree after layout. It turns top and bottom borders on common article blocks into breakable platforms. It wraps words and splits only the words a strike reaches into individual characters. Each swing chips four of twenty irregular pieces from a visible `<img>`. Pieces spin and bounce off ledges and the floor. Holes no longer take damage or support a pogo. The original node stays in place to preserve layout and is revealed on restore. Use `data-silk-protect` on images that should stay intact. Add `data-silk-protect` to exclude any subtree. Forms and editable regions are skipped.
+The optional [page adapter](src/playground.ts) works on a static HTML subtree after layout. It turns top and bottom borders on common article blocks into breakable platforms. It wraps words and splits only the words a strike reaches into individual characters. Each swing chips four of twenty irregular pieces from a visible `<img>`. Pieces spin and bounce off ledges and the floor. Holes no longer take damage or support a pogo. The original node stays in place to preserve layout and is revealed on restore. If artwork fades past its container, mark the container with `data-silk-hitbox` to limit strikes to its bounds. Use `data-silk-protect` on images that should stay intact. Add `data-silk-protect` to exclude any subtree. Forms and editable regions are skipped.
 
 ```js
 await customElements.whenDefined('hornet-character')
@@ -193,4 +193,4 @@ The [Pages workflow](.github/workflows/pages.yml) tests pushes to main and deplo
 
 ## License and credits
 
-The original project code is [MIT licensed](LICENSE). The license covers code only. The Hornet character, game artwork and audio belong to Team Cherry. The cavern and ledge illustrations were generated for this project. See [SOURCES.md](SOURCES.md) for the origins and limitations of the animation data, audio and movement references. The project uses [Cinzel](demo/fonts/cinzel-OFL.txt) and [DM Sans](demo/fonts/dm-sans-OFL.txt) under the SIL Open Font License and bundles [fflate](https://github.com/101arrowz/fflate) under MIT.
+The original project code is [MIT licensed](LICENSE). The license covers code only. The Hornet character, game artwork and audio belong to Team Cherry. The homepage uses Silksong artwork supplied for this fan project. See [SOURCES.md](SOURCES.md) for the origins and limitations of the animation data, audio and movement references. The project uses [Cinzel](demo/fonts/cinzel-OFL.txt) and [DM Sans](demo/fonts/dm-sans-OFL.txt) under the SIL Open Font License and bundles [fflate](https://github.com/101arrowz/fflate) under MIT.

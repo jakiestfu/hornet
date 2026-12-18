@@ -89,6 +89,10 @@ bookmark.onclick = (event) => {
 function reset() {
   game.restore()
   game.reset()
+  if (hint.hidden) {
+    hint.hidden = false
+    watchEntrance()
+  }
   get('reset').blur()
 }
 get('reset').onclick = reset
@@ -114,3 +118,11 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-action]
   button.onlostpointercapture = () => game.input(action, false)
   button.oncontextmenu = (e) => e.preventDefault()
 }
+
+// Retire the landing hint on first input, including touch and gamepad movement.
+const hint = document.querySelector<HTMLElement>('.hint')!
+function watchEntrance() {
+  if (game.player.held.size || game.player.vx || game.player.attackTime) hint.hidden = true
+  else requestAnimationFrame(watchEntrance)
+}
+watchEntrance()
