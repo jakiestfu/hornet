@@ -201,14 +201,23 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
     let contact: Point | null = null
     if (hit.dy === 1) {
       let target: HTMLElement | undefined
+      let offset = Infinity
       for (const [el, rect] of hits) {
         const point = hit.contact(rect)
-        if (point && (!contact || distance(point) < distance(contact))) {
+        if (!point) continue
+        // Several glyphs can share the first row. Prefer the one under the needle.
+        const gap = Math.max(0, rect.left - point.x, point.x - rect.right)
+        if (
+          !contact ||
+          distance(point) < distance(contact) ||
+          (distance(point) === distance(contact) && gap < offset)
+        ) {
+          offset = gap
           target = el
           contact = point
         }
       }
-      for (const [img, { point }] of targets) {
+      for (const [img, { center: point }] of targets) {
         if (!(img instanceof HTMLImageElement)) continue
         if (!contact || distance(point) < distance(contact)) {
           target = img

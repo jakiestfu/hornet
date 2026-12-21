@@ -1,10 +1,14 @@
-import { keys } from './bindings.ts'
-import { readPad } from './gamepad.ts'
+import { loadBindings } from './preferences.ts'
+import { owner } from './bindings.ts'
+import { pressedInputs, readPad } from './gamepad.ts'
 import type { Controller, Action } from '../controller'
 
 // Combine keyboard, manual and gamepad actions, keeping menu edges independent
 // of gameplay. A pause clears held gameplay actions but not a held Menu button.
 export class PlayerInput {
+  bindings = loadBindings()
+  private heldCodes = new Set<string>()
+  private waitForRelease = false
   private padActions = new Set<Action>()
   private manual = new Set<Action>()
   private menuHeld = false
@@ -13,19 +17,19 @@ export class PlayerInput {
   constructor(player: Controller) {
     this.player = player
   }
-  listen(signal: AbortSignal, paused: () => boolean) {
+  listen(signal: AbortSignal, paused: () => boolean, toggle: () => void) {
     const keyboard = (e: KeyboardEvent) => {
-      if (paused()) return
-      const key = keys.get(e.code)
+      const key = owner(this.bindings, 'codes', e.code)
       if (!key) return
       if (e.type === 'keyup') {
-        this.input(key, false)
+        if (key !== 'menu' && this.heldCodes.delete(e.code)) this.sync(key)
         return
       }
       if (
-        e.ctrlKey ||
+        paused() ||
+        (e.ctrlKey && !e.code.startsWith('Control') && !this.hasModifier('Control')) ||
         e.metaKey ||
-        e.altKey ||
+        (e.altKey && !e.code.startsWith('Alt') && !this.hasModifier('Alt')) ||
         e.defaultPrevented ||
         e
           .composedPath()
@@ -36,21 +40,38 @@ export class PlayerInput {
           )
       )
         return
-      if (key !== 'walk') e.preventDefault()
-      if (!e.repeat) this.input(key, true)
+      e.preventDefault()
+      if (e.repeat) return
+      if (key === 'menu') return toggle()
+      this.heldCodes.add(e.code)
+      this.sync(key)
     }
     window.addEventListener('keydown', keyboard, { signal })
     window.addEventListener('keyup', keyboard, { signal })
   }
+  private hasModifier(prefix: string) {
+    return this.heldCodes.has(prefix + 'Left') || this.heldCodes.has(prefix + 'Right')
+  }
+  private sync(action: Action) {
+    const down =
+      this.manual.has(action) ||
+      this.padActions.has(action) ||
+      this.bindings[action].codes.some((code) => this.heldCodes.has(code))
+    if (down !== this.player.held.has(action)) this.player.input(action, down)
+  }
   input(action: Action, down: boolean) {
     if (down) this.manual.add(action)
     else this.manual.delete(action)
-    this.player.input(action, down || this.padActions.has(action))
+    this.sync(action)
   }
   clear() {
     this.player.clear()
+    this.heldCodes.clear()
     this.manual.clear()
     this.padActions.clear()
+  }
+  suppressHeldPad() {
+    this.waitForRelease = true
   }
   poll(enabled: boolean, lastName: string, paused: boolean) {
     let pad: Gamepad | null = null
@@ -67,7 +88,8 @@ export class PlayerInput {
     }
     // Losing focus releases held buttons without changing the displayed layout.
     const name = !active && enabled ? lastName : pad ? pad.id || 'Controller' : ''
-    const { actions, menu } = readPad(pad)
+    if (this.waitForRelease && (!pad || !pressedInputs(pad).size)) this.waitForRelease = false
+    const { actions, menu } = readPad(this.waitForRelease ? null : pad, this.bindings)
     const toggle = menu && !this.menuHeld
     this.menuHeld = menu
     const horizontal = actions.has('left') || actions.has('right')
@@ -88,9 +110,6 @@ export class PlayerInput {
     if (!actions.size && !this.padActions.size) return
     const changed = new Set([...this.padActions, ...actions])
     this.padActions = actions
-    for (const key of changed) {
-      const down = actions.has(key) || this.manual.has(key)
-      if (down !== this.player.held.has(key)) this.player.input(key, down)
-    }
+    for (const key of changed) this.sync(key)
   }
 }

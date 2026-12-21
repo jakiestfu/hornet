@@ -6,6 +6,7 @@ import {
   advance,
   durability,
   imageContact,
+  diveContact,
   intact,
   fracture,
   percent,
@@ -133,7 +134,7 @@ export function imageDamage(game: {
   }
 
   function contacts(images: HTMLElement[], hit: Hit) {
-    const targets = new Map<HTMLElement, { rect: DOMRect; point: Point }>()
+    const targets = new Map<HTMLElement, { rect: DOMRect; point: Point; center: Point }>()
     for (const img of images) {
       if (struck.has(img) || imageState.get(img)?.shape.length === 0) continue
       if (img instanceof HTMLImageElement && !img.naturalWidth) continue
@@ -145,8 +146,6 @@ export function imageDamage(game: {
       if (hitbox && !overlaps(hitbox.getBoundingClientRect(), hit)) continue
       const visible = img instanceof HTMLImageElement ? imageRect(img, rect) : rect
       if (!visible.height || !overlaps(visible, hit)) continue
-      const entry = hit.from && hit.contact(visible)
-      const sweep = entry ? { ...hit, from: entry } : hit
       if (!imageState.has(img)) {
         imageState.set(img, {
           visibility: img.style.visibility,
@@ -156,8 +155,14 @@ export function imageDamage(game: {
           ...durability(rect),
         })
       }
-      const point = imageContact(imageState.get(img)!.shape, rect, sweep)
-      if (point) targets.set(img, { rect, point })
+      const shape = imageState.get(img)!.shape
+      if (hit.from) {
+        const contact = diveContact(shape, rect, visible, hit.from, hit, hit.halfWidth)
+        if (contact) targets.set(img, { rect, ...contact })
+      } else {
+        const point = imageContact(shape, rect, hit)
+        if (point) targets.set(img, { rect, point, center: point })
+      }
     }
 
     return targets

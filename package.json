@@ -4,7 +4,7 @@
   "private": true,
   "homepage": "https://jakiestfu.github.io/hornet/",
   "repository": "github:jakiestfu/hornet",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "main": "./dist/npm/hornet.js",
   "files": [
     "dist/npm/hornet.js",

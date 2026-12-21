@@ -1,4 +1,5 @@
 import clipping, { type MultiPolygon, type Pair, type Ring } from 'polygon-clipping'
+import { tipContact, type Target } from '../physics/contact.ts'
 import type { Point, World } from '../controller.ts'
 export type Outline = MultiPolygon
 type Box = { left: number; top: number; width: number; height: number }
@@ -104,6 +105,67 @@ export function imageContact(
       }
     }
   return contact
+}
+
+// A dive can graze either rim of a cut. Clip each painted edge against the
+// swept strip in coordinates relative to the moving tip. Keep the point on
+// the artwork separate from the needle center used for the rebound.
+export function diveContact(
+  shape: Outline,
+  box: Box,
+  visible: Target,
+  from: Point,
+  to: Point,
+  width: number,
+) {
+  const entry = tipContact(from, to, visible, width)
+  if (!entry) return null
+  const nearest = (center: Point) => ({
+    x: Math.max(visible.left, Math.min(center.x, visible.right)),
+    y: center.y,
+  })
+  if (shape === intact) return { center: entry, point: nearest(entry) }
+  const first = nearest(entry)
+  if (imageContact(shape, box, { ...first, radius: 0 })) return { center: entry, point: first }
+
+  const dy = to.y - from.y
+  const dx = to.x - from.x
+  const shear = (p: Point) => ({ x: p.x - from.x - (dy ? ((p.y - from.y) * dx) / dy : 0), y: p.y })
+  const strip = {
+    left: -width + (dy ? 0 : Math.min(0, dx)),
+    right: width + (dy ? 0 : Math.max(0, dx)),
+    top: Math.max(visible.top, Math.min(from.y, to.y)),
+    bottom: Math.min(visible.bottom, Math.max(from.y, to.y)),
+  }
+  let best: { center: Point; point: Point } | null = null
+  let distance = Infinity
+  for (const polygon of shape)
+    for (const ring of polygon) {
+      let prev = pixel({ x: ring[0][0], y: ring[0][1] }, box)
+      for (let i = 1; i < ring.length; i++) {
+        const next = pixel({ x: ring[i][0], y: ring[i][1] }, box)
+        const a = tipContact(prev, next, visible)
+        const b = tipContact(next, prev, visible)
+        prev = next
+        if (!a || !b) continue
+        const forward = dy ? (b.y - a.y) * dy >= 0 : (b.x - a.x) * dx >= 0
+        const hit = tipContact(shear(forward ? a : b), shear(forward ? b : a), strip)
+        if (!hit) continue
+        const x = from.x + hit.x
+        const center = {
+          x: dy
+            ? from.x + ((hit.y - from.y) * dx) / dy
+            : Math.max(x - width, Math.min(from.x, x + width)),
+          y: hit.y,
+        }
+        const d = Math.hypot(center.x - from.x, center.y - from.y)
+        if (d < distance) {
+          distance = d
+          best = { center, point: { x: dy ? center.x + hit.x : x, y: hit.y } }
+        }
+      }
+    }
+  return best
 }
 
 // A strike punches out a cluster at the actual point of contact. Break up

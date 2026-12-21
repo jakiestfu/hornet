@@ -1,30 +1,29 @@
 import { buttons } from 'keyline-ui'
-import { actions, bindings } from './bindings.ts'
+import { actions, axes, bindings, type Bindings } from './bindings.ts'
 import type { Action } from '../controller'
 
-// Resolve Keyline's standard button positions once, outside the frame loop.
-const inputs = actions.map((action) => ({
-  action,
-  indices: bindings[action].buttons.map((button) => buttons.indexOf(button)),
-  stick: bindings[action].stick,
-}))
+// Capture uses a higher threshold so stick drift won't assign a direction.
+export function pressedInputs(pad: Gamepad, capture = false) {
+  const pressed = new Set<string>()
+  for (let i = 0; i < buttons.length; i++) if (pad.buttons[i]?.pressed) pressed.add(buttons[i])
+  for (let i = 0; i < axes.length; i++) {
+    const value = pad.axes[i] ?? 0
+    const threshold = capture ? 0.7 : i % 2 ? 0.45 : 0.35
+    if (Math.abs(value) > threshold) pressed.add(axes[i][value < 0 ? 0 : 1])
+  }
+  return pressed
+}
 
-export function readPad(pad: Gamepad | null) {
-  const actions = new Set<Action>()
+export function readPad(pad: Gamepad | null, map: Bindings = bindings) {
+  const down = new Set<Action>()
   let menu = false
   if (pad) {
-    for (const { action, indices, stick } of inputs) {
-      let pressed = false
-      for (const index of indices) if (pad.buttons[index]?.pressed) pressed = true
-      if (stick) {
-        const [axis, threshold] = stick
-        const value = pad.axes[axis] ?? 0
-        if (threshold < 0 ? value < threshold : value > threshold) pressed = true
-      }
-      if (!pressed) continue
+    const pressed = pressedInputs(pad)
+    for (const action of actions) {
+      if (!map[action].buttons.some((key) => pressed.has(key))) continue
       if (action === 'menu') menu = true
-      else actions.add(action)
+      else down.add(action)
     }
   }
-  return { actions, menu }
+  return { actions: down, menu }
 }

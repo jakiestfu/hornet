@@ -52,13 +52,17 @@ export async function startDemo(
       touch.hidden = true
       toggleTouch.textContent = 'Show touch controls'
     }
-    get('reset').title = pad ? 'Reset page' : 'Reset page (R)'
+    const resetBound = Object.values(game.runtime.inputs.bindings).some((entry) =>
+      entry.codes.includes('KeyR'),
+    )
+    get('reset').title = pad || resetBound ? 'Reset page' : 'Reset page (R)'
     const slash = document.getElementById('slash-key')
     if (slash) slash.textContent = game.panel.attackKey()
   }
   game.addEventListener('silk-gamepad', (event) =>
     showBindings((event as CustomEvent<boolean>).detail),
   )
+  game.addEventListener('silk-controls', () => showBindings(!!game.runtime.padName))
   showBindings(!!game.runtime.padName)
 
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-action]')) {

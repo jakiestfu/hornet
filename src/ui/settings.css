@@ -124,6 +124,7 @@ dialog canvas {
   outline-color: #a91331;
 }
 #panel {
+  position: relative;
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -467,4 +468,82 @@ nav a:focus-visible {
 }
 .wide footer p + p {
   margin-left: 4px;
+}
+
+#device {
+  margin-right: auto;
+}
+#rebind,
+#edit-actions button {
+  flex: none;
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: var(--line);
+  font-size: 12px;
+  font-weight: 650;
+}
+#slots {
+  display: grid;
+  gap: 6px 22px;
+  margin: 8px -5px 2px;
+  padding: 5px;
+  max-height: max(124px, calc(var(--panel-height) - 225px));
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scroll-padding: 5px;
+  scroll-snap-type: y proximity;
+  font-size: 13px;
+}
+.wide #slots {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(6, max-content);
+  grid-auto-flow: column;
+}
+#slots > div {
+  scroll-snap-align: start;
+  display: grid;
+  grid-template-columns: minmax(58px, 1fr) repeat(2, minmax(0, 1.25fr));
+  align-items: center;
+  gap: 5px;
+}
+#slots button {
+  border: 1px solid var(--line);
+  padding: 6px 3px;
+  border-radius: 7px;
+  font-size: 12px;
+  color: var(--subtle);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#slots button:not([title='Unassigned']) {
+  background: var(--line);
+  color: var(--foreground);
+}
+#slots button:hover,
+#edit-actions button:hover,
+#rebind:hover {
+  background: var(--track);
+}
+#slots button[aria-pressed='true'] {
+  outline: 2px solid #ed3c51;
+  outline-offset: 0;
+}
+#edit-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0 0;
+  font-size: 12px;
+  color: var(--subtle);
+}
+#edit-actions button:focus-visible {
+  outline-offset: 1px;
+}
+#edit-actions span {
+  margin-right: auto;
+}
+#edit-actions button + button {
+  background: #c62841;
+  color: white;
 }

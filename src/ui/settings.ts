@@ -1,3 +1,6 @@
+import { bindingEditor } from './rebind'
+import { saveSound } from '../input/preferences'
+import { owner } from '../input/bindings'
 import { version } from '../../package.json'
 import { attackKey, createDiagram, renderList } from './controls'
 import type { CharacterRuntime } from '../runtime'
@@ -60,6 +63,11 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
   const device = make('small', heading, 'device')
   device.setAttribute('aria-live', 'polite')
   const switchView = make('button', heading, 'switch-view')
+  const rebind = make('button', heading, 'rebind', 'Rebind')
+  const editor = bindingEditor(host, make('div', bindings, 'editor'), rebind, () => {
+    list.replaceChildren()
+    position()
+  })
   const diagram = make('div', bindings, 'diagram')
   const list = make('dl', bindings, 'move-list')
   switchView.setAttribute('aria-controls', 'diagram move-list')
@@ -136,8 +144,11 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
   shake.onchange = () => {
     host.shake.mode = shake.value as typeof host.shake.mode
   }
-  const audio = checkbox('audio', 'Sound', (enabled) => host.setSound(enabled))
-  const volume = slider('volume', 'Volume', 0, 100, (n) => (bank.volume = n / 100))
+  const audio = checkbox('audio', 'Sound', (enabled) => host.setSound(enabled, true))
+  const volume = slider('volume', 'Volume', 0, 100, (n) => {
+    bank.volume = n / 100
+    saveSound(bank.enabled, bank.volume)
+  })
   const tools = make('fieldset', config, 'tools')
   make('legend', tools, '', 'Tools')
   const grip = checkbox('grip', 'Cling Grip', (checked) => (host.clingGrip = checked), tools)
@@ -156,12 +167,14 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
   const input = (id: string) => dialog.querySelector<HTMLElement>('#' + id)!
   function controls() {
     if (bindings.hidden) return
+    editor.stop()
     device.textContent = host.padName ? 'Gamepad · ' + host.padName : 'Keyboard'
     // Build keycaps only on demand. A device change invalidates the previous list.
     list.replaceChildren()
     if (dialog.open) position()
   }
   function selectTab(showControls: boolean) {
+    editor.stop()
     input('panel').scrollTop = 0
     input('controls').tabIndex = showControls ? 0 : -1
     input('options').tabIndex = showControls ? -1 : 0
@@ -176,6 +189,19 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
   input('options').onclick = () => selectTab(false)
   input('controls').onclick = () => selectTab(true)
   dialog.onkeydown = (e) => {
+    if (editor.active) return editor.keydown(e)
+    if (
+      !e.repeat &&
+      !e.metaKey &&
+      !e.ctrlKey &&
+      !e.altKey &&
+      owner(host.inputs.bindings, 'codes', e.code) === 'menu' &&
+      !['Space', 'Enter', 'ArrowLeft', 'ArrowRight'].includes(e.code)
+    ) {
+      e.preventDefault()
+      close()
+      return
+    }
     if (e.target !== input('options') && e.target !== input('controls')) return
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
       const next = input('bindings').hidden
@@ -235,15 +261,16 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
       beside >= diagramMin ? beside : room >= 410 ? width - 26 : 0,
     )
     let wide = !bindings.hidden && available >= diagramMin
-    if (wide && !preferList) wide = viewer.show(host.padName, surface.classList.contains('light'))
+    if (wide && !preferList && !editor.active)
+      wide = viewer.show(host.padName, surface.classList.contains('light'), host.inputs.bindings)
     else viewer.hide()
     if (!bindings.hidden) {
-      switchView.hidden = !wide
+      switchView.hidden = !wide || editor.active
       switchView.textContent = preferList ? 'Diagram' : 'Move list'
-      diagram.hidden = !wide || preferList
-      list.hidden = !diagram.hidden
+      diagram.hidden = !wide || preferList || editor.active
+      list.hidden = !diagram.hidden || editor.active
       if (!list.hidden && !list.childElementCount)
-        renderList(list, host.padName, surface.classList.contains('light'))
+        renderList(list, host.padName, surface.classList.contains('light'), host.inputs.bindings)
     }
     surface.classList.toggle('wide', wide)
     surface.style.width = wide ? Math.min(available, 670) + 'px' : ''
@@ -251,6 +278,9 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
     const side = beside >= w
     const vertical = !side && room > 140
     panel.style.maxHeight = (vertical ? room - gap - edge : height - edge * 2) + 'px'
+    // Keep the selection, prompt and confirmation in view on small screens.
+    panel.style.setProperty('--panel-height', panel.style.maxHeight)
+    footer.hidden = editor.active && parseFloat(panel.style.maxHeight) < (wide ? 510 : 750)
     const h = panel.offsetHeight
     const x = side ? (right >= left ? r.right + gap : left - w - gap) : cx - w / 2
     const y = vertical ? (above ? r.top - gap - h : r.bottom + gap) : cy - h / 2
@@ -260,6 +290,7 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
   }
   function close() {
     if (!dialog.open) return
+    editor.stop()
     viewer.hide()
     root.prepend(canvas)
     dialog.close()
@@ -271,7 +302,7 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
   trigger.onclick = () => open()
   dialog.oncancel = (e) => {
     e.preventDefault()
-    close()
+    if (!editor.escape()) close()
   }
   dialog.onclick = (e) => {
     if (e.target === dialog) close()
@@ -282,7 +313,8 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
     status,
     controls,
     bindings,
-    attackKey: () => attackKey(host.padName),
+    editor,
+    attackKey: () => attackKey(host.padName, host.inputs.bindings),
     selectTab,
     toggle: () => (dialog.open ? close() : open()),
     open,

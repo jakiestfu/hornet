@@ -227,6 +227,9 @@ export class Controller {
       return {
         x: this.x + this.face * [51, 39.75, 31, 29.75][i],
         y: this.y + [35.5, 21.5, 14.5, 14.75][i],
+        // The horizontal contact strip has no extra reach below the needle.
+        // Approximate its width with the body diameter until we have the polygon.
+        halfWidth: radius,
         radius: 0,
         from: this.previousTip ?? { x: this.x, y: this.y },
       }

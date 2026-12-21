@@ -4,6 +4,7 @@ export type Hit = {
   y: number
   from?: Point
   radius: number
+  halfWidth: number
   dx: number
   dy: number
   impact: (kind: Impact, count?: number) => void

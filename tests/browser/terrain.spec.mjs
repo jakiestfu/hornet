@@ -177,3 +177,59 @@ test('the feet follow the painted crop and ignore padding and letterboxing', asy
   })
   expect(bounds[0]).toBeCloseTo(bounds[1])
 })
+
+for (const [kind, markup] of [
+  ['letter', '<span id="edge">i</span>'],
+  ['border', '<div id="edge" style="border-top:1px solid"></div>'],
+  ['ledge', '<div id="edge" data-silk-platform></div>'],
+  ['image', '<img id="edge" src="/demo/luna.svg">'],
+]) {
+  test(
+    'a grazing pogo hits the isolated ' + kind + ' before the lower platform',
+    async ({ page }) => {
+      await page.route('**/graze.html', (route) =>
+        route.fulfill({
+          contentType: 'text/html',
+          body: `<!doctype html><style>
+      body{margin:0}#edge{position:absolute;left:450px;top:320px;font:16px/1 serif;width:7px;height:20px}
+      #lower{position:absolute;left:300px;top:350px;width:350px;height:1px}
+      </style><main>${markup}<div id="lower" data-silk-platform></div></main>
+      <script defer src="/dist/hornet.js" data-hornet="main"></script>`,
+        }),
+      )
+      await page.goto('/graze.html')
+      await page.evaluate(async () => {
+        const g = document.querySelector('hornet-character')
+        const target = document.querySelector('#edge')
+        if (target instanceof HTMLImageElement) await target.decode()
+        g.shake.mode = 'off'
+        g.refresh()
+        const rect = (target.firstElementChild || target).getBoundingClientRect()
+        window.events = []
+        g.addEventListener('silk-action', ({ detail }) => {
+          events.push(detail.action)
+          if (detail.action !== 'pogo') return
+          const hit = g.runtime.paint.contact
+          window.gap = (hit.y + [35.5, 21.5, 14.5, 14.75][hit.frame]) * g.scale - rect.top
+        })
+        // At +60 vertically, the tip has traveled +75.5 horizontally. Put
+        // the right edge 14 logical pixels behind that path.
+        Object.assign(g.player, {
+          grounded: false,
+          entering: false,
+          floating: false,
+          x: rect.right / g.scale - 61.5,
+          y: rect.top / g.scale - 60,
+          vy: 0,
+          face: 1,
+        })
+        g.input('down', true)
+        g.input('attack', true)
+      })
+      await page.waitForFunction(() => window.gap !== undefined, null, { timeout: 3000 })
+      expect(await page.evaluate(() => window.gap)).toBeCloseTo(0, 1)
+      if (kind !== 'ledge')
+        expect(await page.evaluate(() => events)).toContain(kind === 'letter' ? 'letter' : 'break')
+    },
+  )
+}

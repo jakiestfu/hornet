@@ -1,4 +1,5 @@
 import {
+  buttons as padButtons,
   describeControls,
   identifyGamepad,
   mount,
@@ -6,7 +7,7 @@ import {
   type Binding,
   type Options,
 } from 'keyline-ui'
-import { bindings } from '../input/bindings'
+import { actions, bindings, type Bindings, type Control } from '../input/bindings'
 import type { Action } from '../controller'
 
 function device(padName: string): Options {
@@ -15,22 +16,12 @@ function device(padName: string): Options {
   return { device: 'gamepad', controller: pad.match === 'fallback' ? 'xbox' : pad.profile }
 }
 
-function prompts(action: Action | 'menu', pad: boolean): Binding[] {
-  const { codes, buttons } = bindings[action]
-  const label = action
-  if (pad) return buttons.map((button) => ({ label, gamepad: { button } }))
-  if (!codes.length) return []
-  return codes.length === 1
-    ? [{ label, code: codes[0] }]
-    : [{ label, anyOf: codes.map((code) => ({ code })) }]
-}
-
-export function attackKey(padName: string) {
-  return describeControls(prompts('attack', !!padName), device(padName)).actions[0].instruction
-}
-
 const directionKeys = ['up', 'left', 'down', 'right'] as const
-const labels = {
+export const labels: Record<Control, string> = {
+  left: 'Left',
+  right: 'Right',
+  up: 'Up',
+  down: 'Down',
   walk: 'Walk',
   jump: 'Jump',
   attack: 'Slash',
@@ -39,30 +30,58 @@ const labels = {
   bind: 'Fast Bind',
   taunt: 'Taunt',
   menu: 'Settings',
-} satisfies Record<Exclude<keyof typeof bindings, (typeof directionKeys)[number]>, string>
+}
 
-function diagramBindings(pad: boolean): Binding[] {
-  const moves: Binding[] = []
-  if (pad) {
-    if (directionKeys.some((id) => bindings[id].stick))
-      moves.push({ label: 'Move / aim', gamepad: { stick: 'left' } })
-    for (const id of directionKeys) {
-      for (const button of bindings[id].buttons)
-        moves.push({ label: id[0].toUpperCase() + id.slice(1), gamepad: { button } })
+function padBinding(code: string, label: string): Binding {
+  if (code.includes(':')) {
+    const [side, direction] = code.split(':')
+    return {
+      label: label + ' (' + direction + ')',
+      gamepad: { stick: side === 'ls' ? 'left' : 'right' },
     }
-  } else {
-    // Give WASD and the arrow cluster separate callouts.
-    const clusters = Math.max(...directionKeys.map((id) => bindings[id].codes.length))
-    for (let i = 0; i < clusters; i++)
-      moves.push({
-        label: 'Move',
-        codes: directionKeys.map((id) => bindings[id].codes[i]).filter(Boolean),
-      })
   }
-  for (const id of Object.keys(labels) as (keyof typeof labels)[]) {
-    const label = labels[id]
-    if (pad) for (const button of bindings[id].buttons) moves.push({ label, gamepad: { button } })
-    else for (const code of bindings[id].codes) moves.push({ label, code })
+  return { label, gamepad: { button: code as (typeof padButtons)[number] } }
+}
+
+export function inputName(code: string, padName: string) {
+  if (code.includes(':')) {
+    const [stick, direction] = code.split(':')
+    return (stick === 'ls' ? 'L' : 'R') + ' stick ' + direction
+  }
+  const binding = padName ? padBinding(code, 'Input') : { label: 'Input', code }
+  const action = describeControls([binding], device(padName)).actions[0]
+  return action.available
+    ? action.instruction.replace(/ button$/, '')
+    : action.inputs[0]?.name || code
+}
+
+export function attackKey(padName: string, map: Bindings) {
+  const code = map.attack[padName ? 'buttons' : 'codes'][0]
+  return code ? inputName(code, padName) : 'an assigned Slash control'
+}
+
+function defaultDirections(map: Bindings, pad: boolean) {
+  const type = pad ? 'buttons' : 'codes'
+  return directionKeys.every((id) => map[id][type].join() === bindings[id][type].join())
+}
+
+function diagramBindings(pad: boolean, map: Bindings): Binding[] {
+  const moves: Binding[] = []
+  const grouped = defaultDirections(map, pad)
+  if (grouped) {
+    if (pad) moves.push({ label: 'Move / aim', gamepad: { stick: 'left' } })
+    else
+      for (const slot of [0, 1])
+        moves.push({ label: 'Move', codes: directionKeys.map((id) => map[id].codes[slot]) })
+  }
+  for (const id of actions) {
+    const direction = grouped && directionKeys.some((key) => id === key)
+    if (pad) {
+      for (const code of map[id].buttons)
+        if (!direction || !code.includes(':')) moves.push(padBinding(code, labels[id]))
+    } else if (!direction) {
+      for (const code of map[id].codes) moves.push({ label: labels[id], code })
+    }
   }
   return moves
 }
@@ -91,16 +110,17 @@ export function createDiagram(root: HTMLElement) {
   let view: ReturnType<typeof mount> | undefined
   let currentPad = ''
   let currentLight = false
+  let currentMap: Bindings | undefined
 
   function hide() {
     view?.destroy()
     view = undefined
   }
 
-  function show(padName: string, light: boolean) {
-    if (view && currentPad === padName && currentLight === light) return true
+  function show(padName: string, light: boolean, map: Bindings) {
+    if (view && currentMap === map && currentPad === padName && currentLight === light) return true
     const pad = !!padName
-    const moves = diagramBindings(pad)
+    const moves = diagramBindings(pad, map)
     const options: Options = {
       ...theme(padName, light),
       mode: pad ? 'full' : 'fitted',
@@ -109,12 +129,17 @@ export function createDiagram(root: HTMLElement) {
       labelLayout: pad ? 'columns' : 'spatial',
       labelScale: pad ? 1.55 : 1.15,
     }
-    const description = describeControls(moves, options)
+    const description = moves.length ? describeControls(moves, options) : null
+    if (!description || description.actions.some((a) => !a.available)) {
+      hide()
+      return false
+    }
     const label = description.actions.map((a) => a.label + ', ' + a.instruction).join('. ')
     options.accessibility = { label }
     try {
       if (view) view.update(moves, options)
       else view = mount(root, moves, options)
+      currentMap = map
       currentPad = padName
       currentLight = light
       return true
@@ -129,11 +154,12 @@ export function createDiagram(root: HTMLElement) {
   return { show, hide }
 }
 
-export function renderList(list: HTMLDListElement, padName: string, light: boolean) {
+export function renderList(list: HTMLDListElement, padName: string, light: boolean, map: Bindings) {
   const pad = !!padName
   const options = theme(padName, light)
   function badge(binding: Binding) {
-    const { inputs, instruction } = describeControls([binding], options).actions[0]
+    const { inputs, instruction, available } = describeControls([binding], options).actions[0]
+    if (!available) return inputs.map((input) => input.name).join(' or ')
     // Show one cap for identical legends (left and right Shift), but announce both.
     const key =
       binding.anyOf && inputs.every((i) => i.legend === inputs[0].legend)
@@ -150,26 +176,44 @@ export function renderList(list: HTMLDListElement, padName: string, light: boole
     return el
   }
 
-  function buttons(action: Action | 'menu') {
-    return prompts(action, pad).flatMap((binding, i) =>
-      i ? ['or', badge(binding)] : [badge(binding)],
-    )
+  const grouped = defaultDirections(map, pad)
+  function buttons(action: Control) {
+    const { codes, buttons } = map[action]
+    if (pad)
+      return buttons
+        .filter((code) => !grouped || code !== 'ls:' + action)
+        .flatMap((code, i) => {
+          const item = code.includes(':')
+            ? inputName(code, padName)
+            : badge(padBinding(code, action))
+          return i ? [' or ', item] : [item]
+        })
+    if (!codes.length) return []
+    return [
+      badge(
+        codes.length === 1
+          ? { label: action, code: codes[0] }
+          : { label: action, anyOf: codes.map((code) => ({ code })) },
+      ),
+    ]
   }
   function directions(first: Action, second: Action) {
-    const a = bindings[first],
-      b = bindings[second]
-    if (pad) {
-      const stick =
-        a.stick && b.stick ? [badge({ label: first, gamepad: { stick: 'left' } }), 'or'] : []
-      return [...stick, ...buttons(first), ...buttons(second)]
-    }
-    return a.codes.flatMap((code, i) => {
-      const pair = badge({ label: first, codes: [code, b.codes[i]] })
+    if (pad)
+      return [
+        badge({ label: first, gamepad: { stick: 'left' } }),
+        'or',
+        ...buttons(first),
+        ...buttons(second),
+      ]
+    return map[first].codes.flatMap((code, i) => {
+      const pair = badge({ label: first, codes: [code, map[second].codes[i]] })
       return i ? ['or', pair] : [pair]
     })
   }
   function chord(action: Action) {
-    return [...buttons('down'), '+', ...buttons(action)]
+    const down = buttons('down')
+    const other = buttons(action)
+    return down.length && other.length ? [...down, ' + ', ...other] : []
   }
   function row(label: string, inputs: (string | Node)[], hint?: string) {
     const term = document.createElement('dt')
@@ -180,24 +224,26 @@ export function renderList(list: HTMLDListElement, padName: string, light: boole
       term.append(note)
     }
     const value = document.createElement('dd')
-    value.append(...inputs)
+    value.append(...(inputs.length ? inputs : ['Unassigned']))
     const pair = document.createElement('div')
     pair.append(term, value)
     list.append(pair)
   }
   list.replaceChildren()
-  row('Run', directions('left', 'right'))
+  if (grouped) row('Run', directions('left', 'right'))
+  else for (const id of directionKeys) row(labels[id], buttons(id))
   const walk = buttons('walk')
   if (walk.length) row(labels.walk, walk, 'Hold while moving')
   row('Jump / double jump', buttons('jump'), 'Hold again to glide')
   row('Drop through', chord('jump'))
   row(labels.dash, buttons('dash'), 'Hold to sprint')
-  row('Climb / let go', directions('up', 'down'), 'Dash into a wall to scramble')
+  if (grouped) row('Climb / let go', directions('up', 'down'), 'Dash into a wall to scramble')
   row('Slash / aim', buttons('attack'))
   row('Pogo in air', chord('attack'))
   row(labels.clawline, buttons('clawline'))
   row('Silk Soar', chord('clawline'), 'Hold to launch. Jump to flip out.')
   row(labels.bind, buttons('bind'))
   row(labels.taunt, buttons('taunt'))
-  row(labels.menu, pad ? buttons('menu') : ['Click Hornet'])
+  const menu = buttons('menu')
+  row(labels.menu, menu.length ? menu : ['Click Hornet'])
 }

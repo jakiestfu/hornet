@@ -1,3 +1,4 @@
+import { loadSound, saveSound } from './input/preferences'
 import { playground } from './playground/playground'
 import { PageLayout } from './playground/layout'
 import localSounds from 'local-sounds'
@@ -45,7 +46,7 @@ export class CharacterRuntime {
   private lastAnchor = ''
   private audioPrompt = document.createElement('button')
   private readonly activation = new AudioActivation(this.sounds)
-  private readonly inputs = new PlayerInput(this.player)
+  readonly inputs = new PlayerInput(this.player)
   private readonly layout = new PageLayout()
   get world() {
     return this.layout.world
@@ -67,6 +68,7 @@ export class CharacterRuntime {
   readonly element: HTMLElement
   constructor(element: HTMLElement) {
     this.element = element
+    loadSound(this.sounds)
     const root = element.attachShadow({ mode: 'open' })
     this.audioPrompt.hidden = true
     this.audioPrompt.type = 'button'
@@ -82,7 +84,7 @@ export class CharacterRuntime {
     this.audioPrompt.append(speaker)
     this.audioPrompt.onclick = () => {
       if (this.sounds.volume === 0) this.sounds.volume = 0.65
-      this.setSound(true)
+      this.setSound(true, true)
       this.audioPrompt.blur()
     }
     this.audioPrompt.id = 'unlock'
@@ -109,7 +111,7 @@ export class CharacterRuntime {
         })
     } else if (!this.sounds.size) this.sounds.enabled = false
     this.activation.listen(signal, this.audioPrompt)
-    this.inputs.listen(signal, () => this.paused || this.panel.dialog.open)
+    this.inputs.listen(signal, () => this.paused || this.panel.dialog.open, this.panel.toggle)
     window.addEventListener(
       'blur',
       () => {
@@ -132,10 +134,11 @@ export class CharacterRuntime {
     this.layout.disconnect()
     cancelAnimationFrame(this.frame)
   }
-  setSound(enabled: boolean) {
+  setSound(enabled: boolean, remember = false) {
     if (enabled) this.sounds.unlock()
     else this.sounds.stop()
     this.sounds.enabled = enabled
+    if (remember) saveSound(enabled, this.sounds.volume)
     this.element.dispatchEvent(new CustomEvent('silk-sound', { detail: enabled }))
   }
   input(action: Action, down: boolean) {
@@ -153,6 +156,10 @@ export class CharacterRuntime {
       this.element.dispatchEvent(new CustomEvent('silk-gamepad', { detail: !!name }))
     }
     this.activation.poll(pad, active, pressed)
+    if (this.panel.editor.active) {
+      this.panel.editor.poll(pad)
+      return
+    }
     if (toggle) this.panel.toggle()
     if (this.panel.dialog.open && tab !== undefined) this.panel.selectTab(tab)
     if (!this.paused) this.inputs.apply(actions)
@@ -252,10 +259,11 @@ export class CharacterRuntime {
   }
   private emitStrike = () => {
     const m = this.player
-    const { x, y, radius: reach, from } = m.strike()
+    const { x, y, radius: reach, from, halfWidth = 0 } = m.strike()
     const scale = this.scale,
       ox = scrollX - this.shiftX,
       oy = scrollY - this.shiftY
+    const spread = halfWidth * scale
     const tip = { x: x * scale - ox, y: y * scale - oy }
     const start = from && { x: from.x * scale - ox, y: from.y * scale - oy }
     // Stop the swept tip at the first solid ledge. The page adapter can
@@ -263,12 +271,17 @@ export class CharacterRuntime {
     let ledge: Point | null = null
     if (start && m.diving && tip.y >= start.y) {
       for (const surface of this.world.platforms) {
-        const p = tipContact(start, tip, {
-          left: surface.left * scale - ox,
-          right: surface.right * scale - ox,
-          top: surface.top * scale - oy,
-          bottom: surface.top * scale - oy,
-        })
+        const p = tipContact(
+          start,
+          tip,
+          {
+            left: surface.left * scale - ox,
+            right: surface.right * scale - ox,
+            top: surface.top * scale - oy,
+            bottom: surface.top * scale - oy,
+          },
+          spread,
+        )
         if (p) {
           ledge = p
           Object.assign(tip, p)
@@ -290,7 +303,8 @@ export class CharacterRuntime {
           pageY: y * this.scale,
           from: start,
           radius: reach * scale,
-          contact: (rect: Target) => (start ? tipContact(start, tip, rect) : null),
+          halfWidth: spread,
+          contact: (rect: Target) => (start ? tipContact(start, tip, rect, spread) : null),
           dx: m.attackDir.x,
           dy: m.attackDir.y,
           impact: (kind?: Impact, count?: number) => m.impact(kind, count),

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Controller } from '../src/controller.ts'
-import { advance, fracture, intact, imageContact } from '../src/playground/fracture.ts'
+import { advance, fracture, intact, imageContact, diveContact } from '../src/playground/fracture.ts'
 const platform = { left: 300, right: 500, top: 400 }
 const world = { width: 800, height: 700, platforms: [platform] }
 function actor(x, dir = 1) {
@@ -92,4 +92,31 @@ test('moving pieces bounce on a platform', () => {
   advance(d, world, 1 / 60)
   assert.equal(d.y, 390)
   assert.ok(d.vy < 0 && d.vx < 30 && d.spin < 0)
+})
+
+test('a wide pogo chips the actual image rim and passes through an opening wider than the strike', () => {
+  const box = { left: 0, top: 0, right: 100, bottom: 100, width: 100, height: 100 }
+  const shape = [
+    [
+      [
+        [0, 0],
+        [0.25, 0],
+        [0.25, 0.5],
+        [0.75, 0.5],
+        [0.75, 0],
+        [1, 0],
+        [1, 1],
+        [0, 1],
+        [0, 0],
+      ],
+    ],
+  ]
+  const dive = (x, y) => diveContact(shape, box, box, { x, y: -10 }, { x, y }, 21)
+  assert.equal(dive(50, 20), null)
+  assert.deepEqual(dive(50, 60)?.center, { x: 50, y: 50 })
+  for (const x of [40, 60]) {
+    const contact = dive(x, 20)
+    assert.deepEqual(contact.center, { x, y: 0 })
+    assert.ok(contact.point.x <= 25 || contact.point.x >= 75)
+  }
 })

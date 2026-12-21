@@ -7,7 +7,7 @@ import { AudioBank, letterSmashGain } from '../src/audio/bank.ts'
 import { tipContact } from '../src/physics/contact.ts'
 
 const world = { width: 1000, height: 2500, platforms: [] }
-test('pogo follows the point to a thin platform, including a crossing between ticks', () => {
+test('pogo follows the needle to a thin platform, including a crossing between ticks', () => {
   for (const face of [-1, 1]) {
     const m = actor()
     Object.assign(m, { grounded: false, y: 500, face })
@@ -18,7 +18,8 @@ test('pogo follows the point to a thin platform, including a crossing between ti
     advance(m, 24, () => {
       const tip = m.strike()
       assert.equal(tip.radius, 0)
-      const hit = tipContact(tip.from, tip, target)
+      assert.equal(tip.halfWidth, radius)
+      const hit = tipContact(tip.from, tip, target, tip.halfWidth)
       if (!hit) {
         assert.ok(tip.y < target.top)
         assert.ok(!m.events.includes('pogo'))
@@ -347,4 +348,22 @@ test('a hard fall prefers the dedicated impact while a surface landing stays dis
     ['hornet_superjump_pt_5_needle_impact_2d', 1],
     ['hornet_land_hard_new', 1],
   ])
+})
+
+test('pogo catches a narrow glyph, a border or a ledge on either flank without extra depth or lateral snap', () => {
+  const from = { x: 0, y: 0 }
+  for (const face of [-1, 1]) {
+    const to = { x: face * 40, y: 40 }
+    for (const offset of [-18, 18]) {
+      const x = face * 20 + offset
+      for (const height of [0, 1, 10]) {
+        const target = { left: x - 1, right: x + 1, top: 20, bottom: 20 + height }
+        assert.equal(tipContact(from, to, target), null)
+        assert.deepEqual(tipContact(from, to, target, radius), { x: face * 20, y: 20 })
+        assert.equal(tipContact(from, { x: to.x, y: 19 }, target, radius), null)
+      }
+    }
+    const x = face * 20 + radius + 1
+    assert.equal(tipContact(from, to, { left: x, right: x + 2, top: 20, bottom: 20 }, radius), null)
+  }
 })
