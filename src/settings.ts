@@ -1,4 +1,4 @@
-import { bindingsFor } from './bindings'
+import { attackKey, renderControls } from './controls'
 import type { CharacterRuntime } from './runtime'
 import css from './settings.css'
 import frost from './frost.css'
@@ -54,8 +54,9 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
     section.role = 'tabpanel'
     section.setAttribute('aria-labelledby', id)
   }
-  make('small', bindings, 'device')
-  make('dl', bindings)
+  const device = make('small', bindings, 'device')
+  device.setAttribute('aria-live', 'polite')
+  const list = make('dl', bindings)
   const footer = make('footer', panel)
   const nav = make('nav', footer)
   nav.setAttribute('aria-label', 'Links')
@@ -142,17 +143,9 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
   }
   const input = (id: string) => dialog.querySelector<HTMLElement>('#' + id)!
   function controls() {
-    const pad = !!host.padName
-    input('device').textContent = pad ? 'Gamepad · ' + host.padName : 'Keyboard'
-    const list = dialog.querySelector('dl')!
-    list.replaceChildren()
-    for (const [action, value] of bindingsFor(pad)) {
-      const dt = document.createElement('dt'),
-        dd = document.createElement('dd')
-      dt.textContent = action
-      dd.textContent = value
-      list.append(dt, dd)
-    }
+    if (bindings.hidden) return
+    device.textContent = host.padName ? 'Gamepad · ' + host.padName : 'Keyboard'
+    renderControls(list, host.padName, surface.classList.contains('light'))
     if (dialog.open) position()
   }
   function selectTab(showControls: boolean) {
@@ -163,7 +156,8 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
     input('bindings').hidden = !showControls
     input('controls').setAttribute('aria-selected', String(showControls))
     input('options').setAttribute('aria-selected', String(!showControls))
-    if (dialog.open) position()
+    if (showControls) controls()
+    else if (dialog.open) position()
   }
   input('options').onclick = () => selectTab(false)
   input('controls').onclick = () => selectTab(true)
@@ -176,8 +170,13 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
     }
   }
 
-  function open() {
-    if (dialog.open || host.paused) return
+  function open(tab: 'options' | 'controls' = 'options') {
+    if (dialog.open) {
+      selectTab(tab === 'controls')
+      input(tab).focus({ preventScroll: true })
+      return
+    }
+    if (host.paused) return
     host.paused = true
     // Use dark ink on light host pages so the glass can stay transparent.
     const paper = [document.body, document.documentElement]
@@ -193,13 +192,12 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
     anklets.checked = host.player.silkspeedAnklets
     pad.checked = host.gamepad
     status()
-    controls()
-    selectTab(false)
+    selectTab(tab === 'controls')
     // Move the live canvas into the top layer so only the page dims.
     dialog.append(canvas)
     dialog.showModal()
     position()
-    input('options').focus({ preventScroll: true })
+    input(tab).focus({ preventScroll: true })
   }
   function position() {
     if (!dialog.open) return
@@ -230,9 +228,11 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
     root.prepend(canvas)
     dialog.close()
     host.paused = false
-    trigger.blur()
+    // Escape can leave focus on a hidden tab until the next paint. Gameplay
+    // ignores keys from buttons, so release it before the next keydown.
+    if (root.activeElement instanceof HTMLElement) root.activeElement.blur()
   }
-  trigger.onclick = open
+  trigger.onclick = () => open()
   dialog.oncancel = (e) => {
     e.preventDefault()
     close()
@@ -245,6 +245,8 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
     trigger,
     status,
     controls,
+    bindings,
+    attackKey: () => attackKey(host.padName),
     selectTab,
     toggle: () => (dialog.open ? close() : open()),
     open,

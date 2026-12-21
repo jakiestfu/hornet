@@ -1,5 +1,5 @@
+import { bindReset } from './reset'
 import { progressiveBlur } from '../src/blur'
-import { bindingsFor } from '../src/bindings'
 import type { HornetCharacter } from '../src/hornet'
 import type { Action } from '../src/controller'
 
@@ -12,7 +12,6 @@ const bookmark = get<HTMLAnchorElement>('bookmark')
 const game = document.createElement('hornet-character') as HornetCharacter
 game.setAttribute('playground', 'main')
 document.body.append(game)
-const controls = get<HTMLDialogElement>('moves')
 let timeout = 0
 function notice(text: string) {
   const target = document.querySelector<HTMLElement>('dialog[open] [role=status]') ?? get('notice')
@@ -52,11 +51,14 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy]')
   }
 }
 const touch = get('touch')
-const toggleTouch = get<HTMLButtonElement>('toggle-touch')
+const toggleTouch = document.createElement('button')
+toggleTouch.id = 'toggle-touch'
+toggleTouch.textContent = 'Show touch controls'
+game.panel.bindings.prepend(toggleTouch)
 toggleTouch.onclick = () => {
   touch.hidden = !touch.hidden
   toggleTouch.textContent = touch.hidden ? 'Show touch controls' : 'Hide touch controls'
-  controls.close()
+  game.panel.close()
 }
 function showBindings(pad: boolean) {
   toggleTouch.hidden = pad || !navigator.maxTouchPoints
@@ -64,33 +66,28 @@ function showBindings(pad: boolean) {
     touch.hidden = true
     toggleTouch.textContent = 'Show touch controls'
   }
-  get('device-name').textContent = pad ? 'Gamepad' : 'Keyboard'
   get('reset').title = pad ? 'Reset page' : 'Reset page (R)'
-  get('slash-key').textContent = pad ? 'X or Square' : 'J'
-  get('controls-note').textContent = pad
-    ? 'Press Menu for settings. Use Reset to repair the page.'
-    : 'Click Hornet for settings. Press R to restore this page and float back in.'
-  const body = controls.querySelector('tbody')!
-  body.replaceChildren()
-  for (const [action, binding] of bindingsFor(pad)) {
-    const tr = body.insertRow()
-    tr.insertCell().textContent = action
-    tr.insertCell().textContent = binding
-  }
+  get('slash-key').textContent = game.panel.attackKey()
 }
 game.addEventListener('silk-gamepad', (event) =>
   showBindings((event as CustomEvent<boolean>).detail),
 )
 showBindings(!!game.runtime.padName)
 
-const dialogs = [controls, get<HTMLDialogElement>('install'), get<HTMLDialogElement>('embed')]
+const dialogs = [get<HTMLDialogElement>('install'), get<HTMLDialogElement>('embed')]
 function show(dialog: HTMLDialogElement) {
   game.paused = true
   game.sounds.stop()
   dialog.showModal()
 }
 for (const button of document.querySelectorAll<HTMLButtonElement>('[data-dialog]')) {
-  button.onclick = () => show(get<HTMLDialogElement>(button.dataset.dialog!))
+  const id = button.dataset.dialog!
+  button.onclick = () => {
+    // A focused button swallows the first movement key when the modal closes.
+    button.blur()
+    if (id === 'moves') game.panel.open('controls')
+    else show(get<HTMLDialogElement>(id))
+  }
 }
 for (const dialog of dialogs) {
   dialog.addEventListener('click', (e) => {
@@ -106,7 +103,12 @@ for (const dialog of dialogs) {
     if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur()
   }
 }
+game.panel.dialog.addEventListener('close', () => {
+  if (location.hash === '#moves')
+    history.replaceState(null, '', location.pathname + location.search)
+})
 function openHash() {
+  if (location.hash === '#moves') return game.panel.open('controls')
   const requested = dialogs.find((dialog) => location.hash === '#' + dialog.id)
   if (requested && !requested.open) show(requested)
 }
@@ -117,24 +119,7 @@ bookmark.onclick = (event) => {
   event.preventDefault()
   document.querySelector<HTMLButtonElement>('[data-copy="bookmark"]')!.click()
 }
-function reset() {
-  game.restore()
-  game.reset()
-  get('reset').blur()
-}
-get('reset').onclick = reset
-window.addEventListener('keydown', (event) => {
-  if (
-    event.code === 'KeyR' &&
-    !game.paused &&
-    !event.defaultPrevented &&
-    !event.metaKey &&
-    !event.ctrlKey &&
-    !event.altKey &&
-    !event.repeat
-  )
-    reset()
-})
+bindReset(game, get('reset'), () => game.restore())
 for (const button of document.querySelectorAll<HTMLButtonElement>('[data-action]')) {
   const action = button.dataset.action as Action
   button.onpointerdown = (e) => {

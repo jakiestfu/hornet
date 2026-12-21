@@ -1,7 +1,10 @@
 // Only publish the static demo, its fonts and the same standalone build as npm.
 import { build } from 'esbuild'
-import { mkdir, copyFile, cp } from 'node:fs/promises'
-const site = 'dist/site'
+import { mkdir, copyFile, cp, rm } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+const site = fileURLToPath(new URL('../dist/site', import.meta.url))
+// Discard retired page assets from previous local builds before publishing.
+await rm(site, { recursive: true, force: true })
 await mkdir(site + '/demo', { recursive: true })
 await mkdir(site + '/src', { recursive: true })
 await build({

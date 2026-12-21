@@ -1,10 +1,4 @@
 @font-face {
-  font-family: Cinzel;
-  src: url(fonts/cinzel.woff2) format('woff2');
-  font-weight: 400 900;
-  font-display: swap;
-}
-@font-face {
   font-family: DM;
   src: url(fonts/dm-sans.woff2) format('woff2');
   font-weight: 100 1000;
@@ -156,20 +150,6 @@ textarea {
 }
 [role='status']:empty {
   display: none;
-}
-table {
-  font-size: 14px;
-  border-collapse: collapse;
-  width: 100%;
-  text-align: left;
-}
-th {
-  color: #ff9ca1;
-}
-th,
-td {
-  padding: 5px;
-  border-bottom: 1px solid var(--line);
 }
 header,
 nav,
@@ -534,11 +514,6 @@ footer span {
   dialog h2 {
     font-size: 23px;
   }
-  td,
-  th {
-    font-size: 12px;
-    padding: 5px 2px;
-  }
   form button {
     right: 14px;
     top: 14px;
@@ -713,7 +688,4 @@ footer span {
 }
 #touch button:active {
   background: var(--accent);
-}
-#toggle-touch {
-  margin: 0 0 14px;
 }

@@ -35,7 +35,7 @@ const options = {
   format: 'iife',
   banner: {
     js:
-      '/*! hornet.ts, fflate, polygon-clipping and splaytree | Code only | ' +
+      '/*! hornet.ts, keyline-ui, fflate, polygon-clipping and splaytree | Code only | ' +
       (await readFile('LICENSE', 'utf8')).trim() +
       ' */',
   },

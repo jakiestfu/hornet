@@ -46,7 +46,7 @@
       <nav aria-label="Main">
         <a href="article.html"><span>Article</span> Demo</a>
         <a href="https://github.com/jakiestfu/hornet/blob/main/GUIDE.md">Docs</a>
-        <button data-dialog="moves">
+        <button data-dialog="moves" aria-haspopup="dialog">
           <svg aria-hidden="true"><use href="#pad" /></svg>Controls
         </button>
         <button id="reset" aria-label="Reset page" title="Reset page (R)">
@@ -192,28 +192,6 @@
         >
 
         <p class="note" role="status"></p>
-      </div>
-    </dialog>
-    <dialog class="frost" id="moves" aria-labelledby="moves-title">
-      <div class="guide">
-        <div class="wordmark">hornet<span>.ts</span></div>
-        <form method="dialog">
-          <button aria-label="Close controls">
-            <svg><use href="#cross" /></svg>
-          </button>
-        </form>
-        <h2 id="moves-title">Controls<span>.</span></h2>
-        <button class="btn primary" id="toggle-touch" hidden>Show touch controls</button>
-        <table>
-          <thead>
-            <tr>
-              <th>Action</th>
-              <th id="device-name">Keyboard</th>
-            </tr>
-          </thead>
-          <tbody></tbody>
-        </table>
-        <p class="note" id="controls-note"></p>
       </div>
     </dialog>
     <dialog class="frost" id="manual" aria-label="Copy manually">

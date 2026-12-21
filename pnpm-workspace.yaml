@@ -5,3 +5,4 @@ allowBuilds:
   sharp: false
 minimumReleaseAgeExclude:
   - fast-check@4.11.1
+  - keyline-ui@0.2.1

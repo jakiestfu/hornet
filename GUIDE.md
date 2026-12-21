@@ -4,9 +4,9 @@
 
 ## Play
 
-Hornet floats onto the center platform when the page loads. Open **Controls** in the header to see the bindings. Try cutting through the title or breaking the illustration. Move with **A** and **D**, jump with **Space**, slash with **J**, dash with **K**, and use **E** for Clawline. Click Hornet for settings. Press **R** or click **Reset** to repair the page and replay her entrance. The controls, bookmarklet and embed dialogs pause the action.
+Hornet floats onto the center platform when the page loads. Open **Controls** in the header or follow [#moves](https://jakiestfu.github.io/hornet/#moves) to go straight to the Controls tab in Hornet’s dialog. Try cutting through the title or breaking the illustration. Click Hornet for settings. Press **R** or click **Reset** to repair the page and replay her entrance. The controls, bookmarklet and embed dialogs pause the action.
 
-Try dropping through the center platform with **Down + Space**. Once you land, hold **Down + E** until Hornet brightens, then release **E** to catch the underside with Silk Soar. Move into a clear lane to reach the top of the page. On a touch screen, open **Controls** and choose **Show touch controls**. The **Silk** button serves as **E**.
+Try dropping through the center platform with **Down + Jump**. Once you land, hold **Down + Clawline** until Hornet brightens, then release Clawline to catch the underside with Silk Soar. Move into a clear lane to reach the top of the page. On a touch screen, open **Controls** and choose **Show touch controls**. The **Silk** button activates Clawline.
 
 ## Bookmarklet
 
@@ -89,29 +89,13 @@ Use it on content you control. The adapter assumes static markup and simple hori
 
 ### Controls
 
-| Action                         | Keyboard                                      | Standard gamepad                                  |
-| ------------------------------ | --------------------------------------------- | ------------------------------------------------- |
-| Run                            | A D or arrows                                 | Left stick or D-pad                               |
-| Walk                           | Hold Shift while moving                       |                                                   |
-| Jump / double jump / wall jump | Space                                         | A                                                 |
-| Glide after double jump        | Press Space again and hold                    | Press A / Cross again and hold                    |
-| Glide before double jump       | Down + a fresh Space hold in air, no steering | Down + a fresh A / Cross hold in air, no steering |
-| Drop through a ledge           | Down + Space                                  | Down + A                                          |
-| Dash / sprint                  | Tap / hold K while moving                     | RT / R2                                           |
-| Wall scramble                  | Toward wall + K                               | Toward wall + RT / R2                             |
-| Climb / let go                 | W / S or Up / Down                            | Up / Down                                         |
-| Needle slash                   | J, optionally aim up or down                  | X / Square                                        |
-| Pogo                           | Down + J while airborne                       | Down + X / Square in air                          |
-| Clawline                       | E                                             | LT or LB / L2 or L1                               |
-| Silk Soar                      | Hold Down + E, then release E                 | Hold Down + LT or LB, then release LT or LB                        |
-| Fast Bind on ground or in air  | B                                             | B / Circle                                        |
-| Taunt on ground                | T                                             | Click right stick (R3)                            |
-| Settings                       | Click Hornet                                  | Menu / Start                                      |
-| Demo restart                   | R                                             |                                                   |
+[Open the live controls](https://jakiestfu.github.io/hornet/#moves) to see the bindings for your device. In an embed, click Hornet and select **Controls**.
 
-**Silkspeed Anklets** start enabled under **Settings → Tools**. Hold **K** or **RT / R2** while moving to sprint after the dash. Jump during a sprint to carry momentum into the rise. The anklets increase grounded sprint speed by 34% with faster animation and silk footsteps. Ordinary running, the dash itself and air speed are unchanged. Set the element’s `silkspeedAnklets` property to `false` to disable the tool. Practice gives unlimited Silk. If the host supplies `vitals`, the anklets spend one Silk every six sprinting seconds, retain partial progress across pauses shorter than four seconds and stop boosting at zero Silk. See [movement sources](SOURCES.md#silkspeed-anklets).
+To glide after a double jump, press jump again and hold. To glide before using the double jump, release horizontal movement, hold Down and start a fresh jump press in the air.
 
-Tap **B** mid-jump to try Fast Bind. Hornet keeps a little momentum, slows while wrapped in silk, then drops after the burst. The demo allows unlimited practice. To enable healing in an embed, supply live counters on the controller.
+**Silkspeed Anklets** start enabled under **Settings → Tools**. Hold dash while moving to sprint after the dash. Jump during a sprint to carry momentum into the rise. The anklets increase grounded sprint speed by 34% with faster animation and silk footsteps. Ordinary running, the dash itself and air speed are unchanged. Set the element’s `silkspeedAnklets` property to `false` to disable the tool. Practice gives unlimited Silk. If the host supplies `vitals`, the anklets spend one Silk every six sprinting seconds, retain partial progress across pauses shorter than four seconds and stop boosting at zero Silk. See [movement sources](SOURCES.md#silkspeed-anklets).
+
+Try Fast Bind mid-jump. Hornet keeps a little momentum, slows while wrapped in silk, then drops after the burst. The demo allows unlimited practice. To enable healing in an embed, supply live counters on the controller.
 
 ```js
 const hero = document.querySelector('hornet-character').player
@@ -126,7 +110,7 @@ Tap dash in midair to roll. For repeated jumps on the same wall, hold toward it.
 
 Running into an edge starts one short scramble. Push into either edge while falling to catch the wall. Hornet briefly sticks, then slides. Press dash into the wall for a short scramble, or hold Up to keep climbing. Press Down without pushing into the wall to drop. Enable **Cling Grip** under **Settings → Tools**, set the element's `clingGrip` property to `true`, or add the boolean `cling-grip` attribute to stop the slide while pressing into the wall. Remove the attribute to disable grip.
 
-Use HTTPS or localhost for gamepads. Press a button so the browser can detect the controller. The game uses the first connected standard-mapped pad. The homepage and settings dialogs show only gamepad bindings while a pad is active and switch back to keyboard bindings when it disconnects. A cross-origin iframe may need gamepad permission. Gamepad support was exercised with a simulated pad in Chromium.
+Use HTTPS or localhost for gamepads. Press a button so the browser can detect the controller. The game uses the first connected standard-mapped pad. The Controls tab shows only the connected gamepad and switches back to keyboard bindings on disconnect. [Keyline](https://github.com/jakiestfu/keyline) identifies the controller and renders the list at runtime. Unrecognized standard controllers use Xbox labels. Edit [bindings.ts](src/bindings.ts) to change the keyboard codes, gamepad buttons and stick thresholds used by gameplay and the controls list. A cross-origin iframe may need gamepad permission. Gamepad support was exercised with a simulated pad in Chromium.
 
 Hunter dives diagonally forward. The first letter, solid platform, intact image fragment or breakable border the needle touches triggers one rebound and restores the double jump and air dash. A miss has a separate recovery. The embed emits `silk-strike` repeatedly during the active part of the attack with viewport coordinates `x` and `y` and document coordinates `pageX` and `pageY` in CSS pixels. The host decides which objects can be hit. Call `event.detail.bounce()` on a downward hit. Listen for `silk-action` to respond once per action. `element.reset()` replays the entrance. `element.input('jump', true)` and `element.input('jump', false)` drive actions from custom controls.
 
@@ -202,4 +186,4 @@ The [Pages workflow](.github/workflows/pages.yml) tests pushes to main and deplo
 
 ## License and credits
 
-The original project code is [MIT licensed](LICENSE). The license covers code only. The Hornet character, game artwork and audio belong to Team Cherry. The homepage uses Silksong artwork supplied for this fan project. See [SOURCES.md](SOURCES.md) for the origins and limitations of the animation data, audio and movement references. The project uses [Cinzel](demo/fonts/cinzel-OFL.txt) and [DM Sans](demo/fonts/dm-sans-OFL.txt) under the SIL Open Font License and bundles [fflate](https://github.com/101arrowz/fflate), [polygon-clipping](https://github.com/mfogel/polygon-clipping) and [splaytree](https://github.com/w8r/splay-tree) under MIT.
+The original project code is [MIT licensed](LICENSE). The license covers code only. The Hornet character, game artwork and audio belong to Team Cherry. The homepage uses Silksong artwork supplied for this fan project. See [SOURCES.md](SOURCES.md) for the origins and limitations of the animation data, audio and movement references. The project uses [DM Sans](demo/fonts/dm-sans-OFL.txt) under the SIL Open Font License and bundles [Keyline](https://github.com/jakiestfu/keyline), [fflate](https://github.com/101arrowz/fflate), [polygon-clipping](https://github.com/mfogel/polygon-clipping) and [splaytree](https://github.com/w8r/splay-tree) under MIT.

@@ -23,25 +23,8 @@ import {
 import { tipContact, type Target } from './contact'
 import { CameraShake } from './shake'
 import { Painter } from './paint'
+import { keys } from './bindings'
 
-const keys: Record<string, Action> = {
-  KeyA: 'left',
-  KeyD: 'right',
-  KeyS: 'down',
-  KeyW: 'up',
-  ArrowLeft: 'left',
-  ArrowRight: 'right',
-  ArrowUp: 'up',
-  ArrowDown: 'down',
-  ShiftLeft: 'walk',
-  ShiftRight: 'walk',
-  Space: 'jump',
-  KeyJ: 'attack',
-  KeyK: 'dash',
-  KeyE: 'clawline',
-  KeyB: 'bind',
-  KeyT: 'taunt',
-}
 export class CharacterRuntime {
   readonly player = new Controller()
   readonly paint = new Painter()
@@ -153,7 +136,7 @@ export class CharacterRuntime {
     document.addEventListener('visibilitychange', unlock, { signal })
     const keyboard = (e: KeyboardEvent) => {
       if (this.panel.dialog.open) return
-      const key = keys[e.code]
+      const key = keys.get(e.code)
       if (!key || this.paused) return
       if (e.type === 'keyup') {
         this.input(key, false)

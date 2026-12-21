@@ -135,14 +135,36 @@ test('a dive stops at the first letter, plays one tink and bounces once', async 
 test('guide dialogs pause the game, support deep links and resume on close', async ({ page }) => {
   await page.goto('/#install')
   await expect(page.locator('#install')).toBeVisible()
-  for (const id of ['install', 'embed', 'moves']) {
+  for (const id of ['install', 'embed']) {
     if (id !== 'install') await page.locator('[data-dialog="' + id + '"]').click()
     await expect(page.locator('#' + id)).toBeVisible()
     await expect(page.locator('hornet-character')).toHaveJSProperty('paused', true)
     await page.keyboard.press('Escape')
     await expect(page.locator('hornet-character')).toHaveJSProperty('paused', false)
   }
-  await expect(page.locator('#moves')).toContainText('Silk Soar')
+})
+
+test('the navbar opens the Controls tab in Hornet’s modal and returns input to the game', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.waitForFunction(() => document.querySelector('hornet-character').player.grounded)
+  const hero = page.locator('hornet-character')
+  await page.getByRole('button', { name: 'Controls', exact: true }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(1)
+  await expect(hero.locator('dialog #controls')).toBeFocused()
+  await expect(hero.locator('#controls')).toHaveAttribute('aria-selected', 'true')
+  await expect(hero.locator('#bindings')).toContainText('Silk Soar')
+  await expect(hero).toHaveJSProperty('paused', true)
+  await page.keyboard.press('ArrowLeft')
+  await expect(hero.locator('#config')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(hero).toHaveJSProperty('paused', false)
+  await page.keyboard.down('d')
+  await page.waitForFunction(() => document.querySelector('hornet-character').player.vx > 0)
+  await page.keyboard.up('d')
+  await hero.locator('#character').click()
+  await expect(hero.locator('#options')).toHaveAttribute('aria-selected', 'true')
 })
 test('saved bookmark runs across origins, toggles off and restores original markup', async ({
   page,

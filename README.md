@@ -8,7 +8,7 @@ Play as Hornet from *Hollow Knight: Silksong* on the web. Slash through text, sh
 
 Drag the red **hornet.ts** button from the install page to your bookmarks bar. Click the bookmark on another site to summon Hornet. Click again to restore the page.
 
-`A` / `D` move · `Space` jump · `J` slash · `K` dash · [All controls](GUIDE.md#controls)
+[Controls](https://jakiestfu.github.io/hornet/#moves) · [Movement tips](GUIDE.md#controls)
 
 [Run locally](GUIDE.md#development) · [Embed on your site](GUIDE.md#embed) · [Browser extension](GUIDE.md#browser-extension) · [Sources](docs/references.md)
 
