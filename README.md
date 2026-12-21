@@ -10,6 +10,6 @@ Drag the red **hornet.ts** button from the install page to your bookmarks bar. C
 
 `A` / `D` move · `Space` jump · `J` slash · `K` dash · [All controls](GUIDE.md#controls)
 
-[Run locally](GUIDE.md#development) · [Embed on your site](GUIDE.md#embed) · [Browser extension](GUIDE.md#browser-extension)
+[Run locally](GUIDE.md#development) · [Embed on your site](GUIDE.md#embed) · [Browser extension](GUIDE.md#browser-extension) · [Sources](docs/references.md)
 
 Unofficial fan project. [MIT](LICENSE) covers the code. Silksong characters, artwork, and audio © Team Cherry.

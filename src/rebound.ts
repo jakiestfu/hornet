@@ -1,3 +1,15 @@
+import { clips } from './clips.ts'
+export const reboundClips = {
+  'DownSpikeBounce 1': { clip: 'bounce1', fps: 40 },
+  'DownSpikeBounce 2': { clip: 'bounce2', fps: 14 },
+  'Recoil Twirl': { clip: 'recoilTwirl', fps: 15 },
+} as const
+// The attack lockout expires earlier than the airborne recoil animation.
+export function reboundPlaying(name: keyof typeof reboundClips, age: number) {
+  const { clip, fps } = reboundClips[name]
+  return age * fps < clips[clip].length
+}
+
 // HeroAnimationController.downspikeAnims and Probability.GetRandomItemByProbabilityFair.
 // The chosen clip returns to base weight. Each unchosen weight doubles.
 export const reboundNames = ['DownSpikeBounce 1', 'DownSpikeBounce 2', 'Recoil Twirl'] as const

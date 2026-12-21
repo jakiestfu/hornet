@@ -17,6 +17,7 @@ export type World = {
   ceilings?: Surface[]
   entryToFloor?: boolean
   viewHeight?: number
+  viewTop?: number
 }
 export type Action =
   | 'left'
@@ -47,6 +48,8 @@ export type Effect =
   | 'taunt'
   | 'pogo'
   | 'needleHit'
+  | 'soarThrow'
+  | 'soarLaunch'
   | 'soarHit'
   | 'soarApex'
 export const step = 1 / 120
@@ -55,16 +58,21 @@ const approach = (v: number, to: number, delta: number) => v + clamp(to - v, -de
 export const radius = 21,
   body = 112
 export const unit = 32
+// Web shortcut. One press always completes the same automatic cast.
+// The body and roof rates are estimates, see SOURCES.md.
 export const throwAt = 0.45
-const needleSpeed = 1850,
-  impactDelay = 0.09
+export const soarBodyFps = 24
+const needleSpeed = 150 * unit,
+  pullSpeed = 33 * unit,
+  impactDelay = 5 / soarBodyFps
 // Hunter timings, in seconds. Unity queues inputs in 20 ms fixed steps.
 export const fixed = 0.02
 // Hunter Spell Control, with Injector Band shortening only the charge.
 // The export uses Y up, the page uses Y down.
 export const fastBind = {
   charge: 1.2 * 0.6,
-  burst: 1 / 6,
+  // Bind Burst ends on clip completion or the 170 ms timeout.
+  burst: Math.min(2 / 12, 0.17),
   deceleration: 0.85,
   riseLimit: 7.5,
   fallLimit: 12,
@@ -92,20 +100,31 @@ export const motion = {
   airTime: 0.02,
   cooldown: 0.425,
   roll: 0.235,
-  sprint: 20,
+  sprint: 17.5,
+  sprintJump: 18,
+  float: 3,
   airSprint: 12,
   sprintChange: 1.1,
   kickoff: 25,
   shortLock: 5,
   longLock: 15,
+  chainSteps: 10,
   jumpSteps: 8,
   bounceStart: 4,
+  wallStick: 0.15,
+  wallAccel: 24,
+  wallAwaySteps: 3,
+  gripBrake: 80,
+  gripPause: 0.3,
+  wallRise: 12,
+  brollyRay: 1,
+  groundRay: 1,
 }
 // Silkspeed applies to the Sprint FSM, separate from Quickening and GetRunSpeed.
-export const anklets = { multiplier: 1.34, silkSeconds: 6, pauseSeconds: 4 }
+export const anklets = { speed: 23.5, silkSeconds: 6, pauseSeconds: 4 }
 const jumpQueue = motion.jumpQueueSteps * fixed
-// The Super Jump FSM wait is unavailable. Hold the last pull pose for 3/18 s.
-export const apexHold = 3 / 18
+// The hard roof state waits for all seven frames, including the initial triple hold.
+export const apexHold = 7 / 18
 // Visible top of Knight 396 (last pull pose), relative to the feet.
 export const soarReach = 84.5
 export const soarLookahead = 12 * unit
@@ -117,10 +136,15 @@ export const hunter = {
   buffer: 8 * fixed,
   antic: 0.1,
   thrust: 0.1,
+  anticClamp: 12,
+  anticDamping: 0.8,
   diveSpeed: 26,
   airRecovery: 0.25,
   landRecovery: 1 / 6,
 }
+// Downspike() finishes only when timer > downspikeTime. Timer zero is
+// the first step, so a 100 ms timer yields six 20 ms velocity assignments.
+export const thrustDuration = (Math.floor(hunter.thrust / fixed) + 1) * fixed
 const runSpeed = motion.run * unit,
   walkSpeed = motion.walk * unit,
   sprintSpeed = motion.sprint * unit,
@@ -133,6 +157,17 @@ function stepSpeed(age: number, start: number, target: number, decrement: number
   const a = Math.max(target, start - i * decrement)
   const b = Math.max(target, start - (i + 1) * decrement)
   return a + (b - a) * clamp((age + step - (i + 1) * fixed) / step, 0, 1)
+}
+
+// Integrate the two source intervals a browser tick can overlap. Gravity
+// applies after Jump sets velocity, including the first powered interval.
+function fixedAverage(age: number, value: (i: number) => number) {
+  const i = Math.floor(age / fixed + 1e-8)
+  const overlap = clamp((age + step - (i + 1) * fixed) / step, 0, 1)
+  return value(i) * (1 - overlap) + value(i + 1) * overlap
+}
+function riseVelocity(age: number, speed: number, powered: number) {
+  return fixedAverage(age, (i) => gravity * fixed * Math.max(1, i - powered + 2) - speed)
 }
 
 type Cast =
@@ -152,6 +187,8 @@ type Cast =
       ceiling: number
       hitAt: number
       reelAt: number
+      distant: boolean
+      wait: number
     }
 
 const gravity = motion.gravity * unit,
@@ -183,8 +220,8 @@ export class Controller {
       !this.recovering
     )
   }
-  get sprintRate() {
-    return this.silkspeedActive ? anklets.multiplier : 1
+  get sprintFps() {
+    return this.silkspeedActive ? 20 : 16
   }
   private stickTime = 0
   private awayTime = 0
@@ -201,7 +238,7 @@ export class Controller {
   cast: Cast | null = null
   mantle: { age: number; start: Point; corner: Point } | null = null
   mantleLandAge = Infinity
-  binding: { age: number; air: boolean } | null = null
+  binding: { age: number; air: boolean; damping: number } | null = null
   // Embeds with combat can supply their own live counters. The playground is free practice.
   vitals?: { masks: number; maxMasks: number; silk: number }
   held = new Set<Action>()
@@ -218,7 +255,7 @@ export class Controller {
   private jumpAge = Infinity
   private hangAge = -1
   private attackQueue = 0
-  private sprintAirAge = Infinity
+  sprintAirAge = Infinity
   private sprintLedge = false
   private sprintJump = 0
   private sprintCarry = 0
@@ -234,6 +271,7 @@ export class Controller {
   private detach = 0
   private dashCooldown = 0
   private clawCooldown = 0
+  private wallLaunch = 0
   private scrambleTime = 0
   private kickDir = 0
   private dropTime = 0
@@ -243,6 +281,7 @@ export class Controller {
   lettersHit = 0
   private impacts = new Set<Impact>()
   private previousTip?: Point
+  private diveEntry = { x: 0, y: 0 }
   private terminalTime = 0
   get rumbling() {
     return this.terminalTime > motion.bigFall + 1e-8
@@ -269,7 +308,7 @@ export class Controller {
     return (
       this.attackTime > 0 &&
       this.attackDir.y === 1 &&
-      this.attackAge + 1e-8 < hunter.antic + hunter.thrust
+      this.attackAge + 1e-8 < hunter.antic + thrustDuration
     )
   }
   get recovering() {
@@ -279,7 +318,7 @@ export class Controller {
     return this.rollAge < motion.roll
   }
   get airSprinting() {
-    return this.sprintAirAge < motion.roll && this.held.has('dash')
+    return this.sprintAirAge < Infinity && this.held.has('dash')
   }
   get pose() {
     if (this.mantle) return 'mantle'
@@ -374,6 +413,7 @@ export class Controller {
     this.impact()
     this.hit = true
     this.vy = -jumpSpeed
+    this.hangAge = -1
     this.vx = 0
     this.attackTime = this.buffer = this.doubleBuffer = 0
     this.bounceAge = this.recoveryAge = 0
@@ -401,6 +441,8 @@ export class Controller {
         ceiling,
         hitAt,
         reelAt: hitAt + impactDelay,
+        wait: 0,
+        distant: this.y - 49.5 - ceiling > 15 * unit,
       }
       this.canSoar = false
       this.events.push('soar')
@@ -434,7 +476,7 @@ export class Controller {
       this.dashTime =
       this.detach =
       this.wall =
-      this.scrambleTime =
+      this.wallLaunch =
       this.buffer =
       this.grace =
         0
@@ -514,10 +556,17 @@ export class Controller {
       return
     }
     cast.tip.y = Math.max(cast.ceiling, cast.startY - needleSpeed * Math.max(0, t - throwAt))
-    if (prev < cast.hitAt && t >= cast.hitAt) this.events.push('soarHit')
+    if (prev < throwAt && t >= throwAt) this.events.push('soarThrow')
+    if (prev < cast.hitAt && t >= cast.hitAt) {
+      const top = w.viewTop ?? Math.max(0, this.y - (w.viewHeight ?? w.height))
+      cast.wait = cast.ceiling < top ? 0.5 : 0
+      cast.reelAt = cast.hitAt + cast.wait + impactDelay
+      this.events.push('soarHit')
+    }
     if (t < cast.reelAt) return
+    if (prev < cast.reelAt) this.events.push('soarLaunch')
     const stop = cast.ceiling + soarReach
-    const next = Math.max(stop, this.y - 1450 * step)
+    const next = Math.max(stop, this.y - pullSpeed * Math.min(step, t - cast.reelAt))
     this.vy = (next - this.y) / step
     this.y = next
     if (this.y <= stop) {
@@ -528,9 +577,21 @@ export class Controller {
     }
   }
   private startBind() {
-    this.binding = { age: 0, air: !this.grounded }
+    const sprinting = this.grounded && this.groundSprintAge < Infinity
+    const shuttle = this.sprintJump !== 0
+    if (sprinting) {
+      this.y -= 0.3 * unit
+      this.grounded = false
+    }
+    if (shuttle && this.jumpAge > 0.26) this.vy = 0
+    if (this.vitals) this.vitals.silk -= fastBind.cost
+    this.binding = {
+      age: 0,
+      air: !this.grounded,
+      damping: sprinting || shuttle ? 0.9 : fastBind.deceleration,
+    }
     this.stopTravel()
-    this.wall = this.tauntTime = this.attackTime = this.terminalTime = this.scrambleTime = 0
+    this.wall = this.tauntTime = this.attackTime = this.terminalTime = this.wallLaunch = 0
     this.floating = this.jumpHeld = false
     this.doubleAge = this.hangAge = Infinity
     if (this.grounded) this.vx = this.vy = 0
@@ -560,8 +621,8 @@ export class Controller {
       for (let t = age; t < end - 1e-8; ) {
         const index = Math.floor(t / fixed + 1e-8)
         if (Math.abs(t - index * fixed) < 1e-8) {
-          this.vx *= fastBind.deceleration
-          this.vy *= fastBind.deceleration
+          this.vx *= bind.damping
+          this.vy *= bind.damping
         }
         const next = Math.min(end, (index + 1) * fixed)
         const oldY = this.y
@@ -587,7 +648,6 @@ export class Controller {
     bind.age += step
     if (age < fastBind.charge && bind.age >= fastBind.charge) {
       if (this.vitals) {
-        this.vitals.silk -= fastBind.cost
         this.vitals.masks = Math.min(this.vitals.maxMasks, this.vitals.masks + fastBind.heal)
       }
       this.events.push('bindBurst')
@@ -645,7 +705,7 @@ export class Controller {
   private startMantle(w: World, corner: Point, dir: number) {
     this.stopTravel()
     this.cast = null
-    this.wall = this.scrambleTime = 0
+    this.wall = this.wallLaunch = 0
     this.face = dir
     this.x = clamp(corner.x - dir * (clamber.near * unit - 0.5), radius, w.width - radius)
     this.mantle = { age: 0, corner, start: { x: this.x, y: this.y } }
@@ -683,10 +743,11 @@ export class Controller {
   private catchWall(side: number) {
     if (this.wall === side) return
     this.stopTravel()
+    this.scrambleTime = 0
     this.wall = this.face = side
-    this.vx = this.vy = this.awayTime = this.dashTime = this.scrambleTime = 0
+    this.vx = this.vy = this.awayTime = this.dashTime = this.wallLaunch = 0
     this.jumpHeld = this.floating = this.gripping = false
-    this.stickTime = 0.14
+    this.stickTime = motion.wallStick
     this.doubleAge = Infinity
     this.recharge()
   }
@@ -694,20 +755,30 @@ export class Controller {
     this.vx = 0
     this.face = this.wall
     const grip = this.clingGrip && dir === this.wall && this.gripCooldown <= 0
-    if (this.gripping && !grip) this.gripCooldown = 0.1
+    if (this.gripping && !grip) this.gripCooldown = motion.gripPause
     this.gripping = grip
     if (vertical < 0 || this.scrambleTime > 0) {
+      // Manual climb and the separate Wall Scramble FSM are web assists.
+      // Shuttlecock wall entry instead uses the original decaying impulse.
       this.vy = this.scrambleTime > 0 ? -420 : -260
-      this.stickTime = 0.14
+      this.wallLaunch = 0
+      this.stickTime = motion.wallStick
     } else if (grip) {
-      this.vy = approach(Math.max(0, this.vy), 0, 60 * unit * step)
-      this.stickTime = 0.14
-    } else if (this.stickTime > 0) {
-      this.vy = 0
+      this.vy = approach(Math.max(0, this.vy), 0, motion.gripBrake * unit * step)
+      this.wallLaunch = 0
+      this.stickTime = motion.wallStick
+    } else if (this.stickTime > 1e-8) {
+      this.wallLaunch = Math.max(0, this.wallLaunch - motion.wallAccel * unit * step)
+      this.vy = -this.wallLaunch
       this.stickTime -= step
     } else {
-      this.vy = Math.min(5 * unit, this.vy + 24 * unit * step)
+      this.vy = Math.min(motion.fallCap * unit, this.vy + motion.wallAccel * unit * step)
     }
+  }
+  private launchOnWall() {
+    const steps = Math.floor(this.jumpAge / fixed)
+    this.wallLaunch =
+      motion.wallRise * unit * Math.max(0.55, steps > 0 ? 1 - steps / motion.jumpSteps : 0)
   }
   tick(w: World, onStrike?: () => void) {
     if (this.diving && this.strikeActive) {
@@ -743,8 +814,10 @@ export class Controller {
       this.dashTime -= dt
       if (this.dashTime < 1e-8) {
         // FinishedDashing sends TRY SPRINT even when the button has been released.
-        if (!this.grounded) this.rollAge = Math.max(0, -this.dashTime)
-        else if (h.has('dash') && dir === this.face) this.groundSprintAge = 0
+        if (!this.grounded) {
+          this.rollAge = Math.max(0, -this.dashTime)
+          if (h.has('dash')) this.sprintAirAge = this.rollAge - dt
+        } else if (h.has('dash') && dir === this.face) this.groundSprintAge = 0
         this.dashTime = 0
       }
     }
@@ -851,10 +924,12 @@ export class Controller {
     if (
       this.wall &&
       this.buffer <= 0 &&
-      (this.awayTime >= 0.05 || (p.has('down') && dir !== this.wall) || edge !== this.wall)
+      (this.awayTime >= motion.wallAwaySteps * fixed ||
+        (p.has('down') && dir !== this.wall) ||
+        edge !== this.wall)
     ) {
       this.wall = 0
-      this.scrambleTime = 0
+      this.wallLaunch = 0
     }
     // The page also permits climbing directly from its bottom corners.
     const scramble = !locked && edge && dir === edge && p.has('dash') && this.detach <= 0
@@ -871,18 +946,24 @@ export class Controller {
       p.clear()
       return
     }
-    // CanWallJump handles slide and direct contact, even while rising. For a
-    // near wall, predict contact over the jump queue instead of spending the
-    // double jump. The serialized brolly ray length is not in the export.
-    const obstacle = this.imageSide(w, this.face, Math.max(runSpeed, Math.abs(this.vx)) * jumpQueue)
-    const gap = obstacle
-      ? (obstacle.x - this.x) * this.face - radius
+    // IsFacingNearWall casts from the actor center, not the wall-facing edge.
+    const reach = motion.brollyRay * unit
+    const obstacle = this.imageSide(w, this.face, reach)
+    const distance = obstacle
+      ? (obstacle.x - this.x) * this.face
       : this.face < 0
-        ? this.x - radius
-        : w.width - radius - this.x
-    const near = dir === this.face && gap <= Math.max(runSpeed, this.vx * this.face) * jumpQueue
+        ? this.x
+        : w.width - this.x
+    const near = dir === this.face && distance <= reach
     const jumpSide =
-      this.wall || (!this.grounded && !this.detach && (edge && dir ? edge : near ? this.face : 0))
+      this.wall ||
+      (!this.grounded &&
+        !this.detach &&
+        (edge && (dir || this.wallJumpAge < (motion.longLock + motion.chainSteps) * fixed)
+          ? edge
+          : near
+            ? this.face
+            : 0))
 
     if (
       (this.buffer > 0 || this.doubleBuffer > 0) &&
@@ -890,14 +971,18 @@ export class Controller {
       !this.diving
     ) {
       const approaching = (top: number) =>
-        this.vy > 0 && this.y <= top && top - this.y <= this.vy * fixed
+        this.vy >= 0 && this.y <= top && top - this.y <= (motion.groundRay + 0.1) * unit
       const closeToFloor =
         approaching(w.height) ||
         (this.dropTime <= 0 &&
-          w.platforms.some((r) => this.x >= r.left && this.x <= r.right && approaching(r.top)))
+          [-radius, radius].every((dx) =>
+            w.platforms.some(
+              (r) => this.x + dx >= r.left && this.x + dx <= r.right && approaching(r.top),
+            ),
+          ))
       if (closeToFloor) this.doubleBuffer = 0
       const wallJump = this.buffer > 0 && jumpSide
-      const groundJump = this.buffer > 0 && this.grace > 0
+      const groundJump = this.buffer > 0 && this.grace > 0 && !this.recovering
       const airInput = !locked && !this.grounded && !this.wall && !this.detach && !closeToFloor
       const double =
         !wallJump &&
@@ -920,14 +1005,13 @@ export class Controller {
         if (launch) {
           this.dashTime = 0
           this.dashCooldown = 0.05
-          // SHUTTLECOCK_SPEED isn't serialized in the available export.
-          this.sprintJump = this.face * sprintSpeed
+          this.sprintJump = this.face * motion.sprintJump * unit
           this.resumeSprint = true
         }
         if (wallJump) {
           this.wallJumpAge = 0
           this.face = this.kickDir = -wallJump
-          this.scrambleTime = this.wall = 0
+          this.wallLaunch = this.wall = 0
           this.detach = (motion.longLock + 1) * fixed
           this.recharge()
         }
@@ -994,6 +1078,10 @@ export class Controller {
       }
       this.attackDir = { x: dy ? 0 : this.wall ? -this.wall : this.face, y: dy }
       if (dy === 1) {
+        this.diveEntry = {
+          x: this.vx,
+          y: clamp(this.vy, -hunter.anticClamp * unit, hunter.anticClamp * unit),
+        }
         this.doubleAge = this.wallJumpAge = Infinity
         this.jumpHeld = false
         this.doubleBuffer = this.buffer = 0
@@ -1027,9 +1115,16 @@ export class Controller {
       this.vx = (this.face * speed * unit * remaining) / dt
       this.vy = 0
     } else if (this.diving) {
-      const thrust = this.strikeActive
-      this.vx = thrust ? this.face * unit * hunter.diveSpeed : 0
-      this.vy = thrust ? unit * hunter.diveSpeed : 0
+      if (this.attackAge + 1e-8 < hunter.antic) {
+        const damping = fixedAverage(this.attackAge, (i) => hunter.anticDamping ** (i + 1))
+        this.vx = this.diveEntry.x * damping
+        this.vy = this.diveEntry.y * damping
+      } else {
+        // Keep the last fractional tick hittable without extending the thrust.
+        const fraction = clamp((hunter.antic + thrustDuration - this.attackAge) / dt, 0, 1)
+        this.vy = hunter.diveSpeed * unit * fraction
+        this.vx = this.face * this.vy
+      }
     } else if (this.wall) {
       this.moveOnWall(dir, vertical)
     } else {
@@ -1049,7 +1144,7 @@ export class Controller {
             stepSpeed(
               this.groundSprintAge + fixed,
               motion.dash,
-              motion.sprint * this.sprintRate,
+              this.silkspeedActive ? anklets.speed : motion.sprint,
               motion.sprintChange,
             ) * unit
         }
@@ -1065,8 +1160,15 @@ export class Controller {
           )
       } else if (this.sprintJump) {
         this.vx = this.sprintJump
-      } else if (!this.grounded && this.airSprinting && dir && Math.sign(this.vx) === dir) {
-        this.vx = approach(this.vx, dir * airSprintSpeed, (motion.sprintChange * unit * dt) / fixed)
+      } else if (!this.grounded && this.airSprinting && (!dir || Math.sign(this.vx) === dir)) {
+        // The first four roll frames lead into Sprint Air Loop while Dash stays down.
+        const sign = Math.sign(this.vx) || this.face
+        this.vx =
+          this.rollAge < Infinity
+            ? sign *
+              unit *
+              stepSpeed(this.rollAge + fixed, motion.dash, motion.airSprint, motion.sprintChange)
+            : approach(this.vx, sign * airSprintSpeed, (motion.sprintChange * unit * dt) / fixed)
       } else {
         this.sprintAirAge = Infinity
         this.vx = dir ? dir * speed : this.sprintCarry
@@ -1082,12 +1184,19 @@ export class Controller {
       const limit = this.entering
         ? Math.max(170, (w.viewHeight ?? w.height) * 0.37)
         : this.floating
-          ? 100
+          ? motion.float * unit
           : motion.fallCap * unit
-      if (this.bounceAge <= (motion.jumpSteps - motion.bounceStart + 1) * fixed + 1e-8)
-        this.vy = -jumpSpeed
-      else if (this.doubleAge >= 0.1 && this.doubleAge < 0.18) this.vy = -jumpSpeed * 1.1
-      else if (this.jumpHeld && this.jumpAge < (motion.jumpSteps + 1) * fixed) this.vy = -jumpSpeed
+      const powered = motion.jumpSteps + 1
+      if (this.bounceAge < Infinity && this.vy < 0)
+        this.vy = riseVelocity(this.bounceAge - dt, jumpSpeed, powered - motion.bounceStart)
+      else if (
+        this.doubleAge + 1e-8 >= 0.1 &&
+        this.doubleAge < Infinity &&
+        (this.doubleAge < 0.18 || this.vy < 0)
+      )
+        this.vy = riseVelocity(this.doubleAge - 0.1, jumpSpeed * 1.1, 4)
+      else if (this.jumpHeld && this.vy < 0)
+        this.vy = riseVelocity(this.jumpAge, jumpSpeed, powered)
       else {
         // StartAirHang lightens the first descent while jump stays held.
         if (this.vy > 0 && !this.grounded && this.hangAge < 0) this.hangAge = 0
@@ -1096,7 +1205,10 @@ export class Controller {
           this.hangAge = h.has('jump') ? this.hangAge + dt : Infinity
           scale = Math.min(1, motion.hangGravity + motion.hangAcceleration * this.hangAge)
         }
-        this.vy = Math.min(limit, this.vy + gravity * scale * dt)
+        const cap = this.airSprinting
+          ? Math.min(limit, (10 + 20 * this.sprintAirAge) * unit)
+          : limit
+        this.vy = Math.min(cap, this.vy + gravity * scale * dt)
       }
     }
     const climbing = this.wall && this.vy < 0 && this.imageSide(w, this.wall)
@@ -1165,9 +1277,11 @@ export class Controller {
         !this.attackTime &&
         this.doubleAge >= 0.18
       if (dashIntoWall || (this.detach <= 0 && (climb || fallingIntoWall))) {
+        const shuttle = this.sprintJump !== 0
         this.catchWall(side)
         this.detach = 0
-        if (dashIntoWall) this.scrambleTime = 0.35
+        if (shuttle) this.launchOnWall()
+        else if (dashIntoWall) this.scrambleTime = 0.35
       }
     }
     if (!this.entering && this.y < body && this.vy < 0) {
@@ -1218,7 +1332,7 @@ export class Controller {
       }
       this.sprintJump = this.sprintCarry = 0
       this.resumeSprint = false
-      this.rollAge = Infinity
+      this.rollAge = this.sprintAirAge = Infinity
       this.hangAge = -1
       if (this.rumbling) this.events.push('hardLand')
       else if (!this.grounded && this.vy > 70) this.events.push('land')

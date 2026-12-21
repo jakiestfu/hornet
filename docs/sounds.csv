@@ -1,0 +1,125 @@
+ID,Mapped filename,Included file,Archive filename,GitHub listing
+soundFiles.land,hornet_land_moss.wav,hornet_land_moss.wav,hornet land moss.wav,
+soundFiles.hardLand,hornet_land_hard_new.wav,,hornet land hard new.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/hornet_land_hard_new.wav
+soundFiles.jump,hornet_jump_ss.wav,,hornet jump ss.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/hornet_jump_ss.wav
+soundFiles.doubleJump,hornet_double_jump.wav,hornet_double_jump.wav,hornet double jump.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/hornet_double_jump.wav
+soundFiles.wallJump,hornet_wall_jump_kickoff_1.wav,hornet_wall_jump_kickoff_1.wav,hornet wall jump kickoff 1.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/hornet_wall_jump_kickoff_1.wav
+soundFiles.dash,hero_dash.wav,,hero dash.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/hero_dash.wav
+soundFiles.sprint,hornet_silk_sprint_start_burst.wav,hornet_silk_sprint_start_burst.wav,hornet silk sprint start burst.wav,
+soundFiles.glide,hornet_umbrella_floating_loop.wav,hornet_umbrella_floating_loop.wav,hornet umbrella floating loop.wav,
+soundFiles.clawline,hornet_needle_dash.wav,hornet_needle_dash.wav,hornet needle dash.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/hornet_needle_dash.wav
+soundFiles.clawlineHit,sword_terrain_temp.wav,,sword terrain temp.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/sword_terrain_temp.wav
+soundFiles.soarStart,hornet_superjump_pt_1_into_position.wav,hornet_superjump_pt_1_into_position.wav,hornet superjump pt 1 into position.wav,
+soundFiles.soarCharge,hornet_superjump_pt_2_charge_2d.wav,hornet_superjump_pt_2_charge_2d.wav,hornet superjump pt 2 charge 2d.wav,
+soundFiles.soarThrow,hornet_superjump_pt_4_throw.wav,hornet_superjump_pt_4_throw.wav,hornet superjump pt 4 throw.wav,
+soundFiles.soarHit,hornet_superjump_pt_5_needle_impact_2d.wav,hornet_superjump_pt_5_needle_impact_2d.wav,hornet superjump pt 5 needle impact 2d.wav,
+soundFiles.soarDistant,hornet_superjump_pt_5_needle_impact_2d_distant.wav,hornet_superjump_pt_5_needle_impact_2d_distant.wav,hornet superjump pt 5 needle impact 2d distant.wav,
+soundFiles.soarFlight,hornet_flying_through_air_fast_loop.wav,hornet_flying_through_air_fast_loop.wav,hornet flying through air fast loop.wav,
+soundFiles.soarAntic,hornet_superjump_pt_6_hornet_jump_antic.wav,,hornet superjump pt 6 hornet jump antic.wav,
+soundFiles.soarLaunch,hornet_superjump_pt_7_hornet_jump_big_2d.wav,,hornet superjump pt 7 hornet jump big 2d.wav,
+soundFiles.slash,hornet_sword_1.wav,,hornet sword 1.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/hornet_sword_1.wav
+soundFiles.alternate,hornet_sword_2.wav,,hornet sword 2.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/hornet_sword_2.wav
+soundFiles.dive,hornet_sword_3.wav,,hornet sword 3.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/hornet_sword_3.wav
+soundFiles.up,hornet_sword_4.wav,hornet_sword_4.wav,hornet sword 4.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/hornet_sword_4.wav
+soundFiles.crush,coral_wall_damage_2.wav,coral_wall_damage_2.wav,coral wall damage 2.wav,
+soundFiles.bind,hornet_bind.wav,hornet_bind.wav,hornet bind.wav,
+soundFiles.bindStart,hornet_bind_pt_1.wav,,hornet bind pt 1.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/hornet_bind_pt_1.wav
+soundFiles.bindBurst,hornet_bind_pt_2.wav,,hornet bind pt 2.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/hornet_bind_pt_2.wav
+soundFiles.bindLoop,hornet_bind_loop.wav,,hornet bind loop.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/hornet_bind_loop.wav
+soundFiles.bindCloak,hornet_cloak_swish_for_umbrella_quest_fin.wav,,hornet cloak swish for umbrella quest fin.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/hornet_cloak_swish_for_umbrella_quest_fin.wav
+soundFiles.bindNeedles,hornet_tool_quickbind_needles.wav,hornet_tool_quickbind_needles.wav,hornet tool quickbind needles.wav,
+soundFiles.taunt,hornet_taunt.wav,,hornet taunt.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/hornet_taunt.wav
+soundFiles.tauntSilk,hornet_taunt_silk.wav,hornet_taunt_silk.wav,hornet taunt silk.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/hornet_taunt_silk.wav
+soundFiles.tauntSword,sword_5.wav,,sword 5.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/sword_5.wav
+soundGroups.bind[0],bind1.wav,bind1.wav,bind1.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/bind1.wav
+soundGroups.bind[1],bind2.wav,,bind2.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/bind2.wav
+soundGroups.bind[2],bind3.wav,bind3.wav,bind3.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/bind3.wav
+soundGroups.bind[3],bind4.wav,bind4.wav,bind4.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/bind4.wav
+soundGroups.tink[0],tink_option_04.wav,tink_option_04.wav,tink option 04.wav,
+soundGroups.tink[1],tink_option_05.wav,tink_option_05.wav,tink option 05.wav,
+soundGroups.tink[2],tink_option_06.wav,tink_option_06.wav,tink option 06.wav,
+soundGroups.tink[3],tink_option_07.wav,tink_option_07.wav,tink option 07.wav,
+soundGroups.tink[4],tink_option_08.wav,tink_option_08.wav,tink option 08.wav,
+soundGroups.hard[0],hornet_footstep_hard_01.wav,,hornet footstep hard 01.wav,
+soundGroups.hard[1],hornet_footstep_hard_02.wav,hornet_footstep_hard_02.wav,hornet footstep hard 02.wav,
+soundGroups.hard[2],hornet_footstep_hard_03.wav,hornet_footstep_hard_03.wav,hornet footstep hard 03.wav,
+soundGroups.hard[3],hornet_footstep_hard_04.wav,hornet_footstep_hard_04.wav,hornet footstep hard 04.wav,
+soundGroups.hard[4],hornet_footstep_hard_05.wav,hornet_footstep_hard_05.wav,hornet footstep hard 05.wav,
+soundGroups.hard[5],hornet_footstep_hard_06.wav,hornet_footstep_hard_06.wav,hornet footstep hard 06.wav,
+soundGroups.hard[6],hornet_footstep_hard_07.wav,hornet_footstep_hard_07.wav,hornet footstep hard 07.wav,
+soundGroups.hard[7],hornet_footstep_hard_08.wav,hornet_footstep_hard_08.wav,hornet footstep hard 08.wav,
+soundGroups.silkSteps[0],hornet_silk_sprint_overlay_1.wav,hornet_silk_sprint_overlay_1.wav,hornet silk sprint overlay 1.wav,
+soundGroups.silkSteps[1],hornet_silk_sprint_overlay_2.wav,hornet_silk_sprint_overlay_2.wav,hornet silk sprint overlay 2.wav,
+soundGroups.silkSteps[2],hornet_silk_sprint_overlay_3.wav,hornet_silk_sprint_overlay_3.wav,hornet silk sprint overlay 3.wav,
+soundGroups.silkSteps[3],hornet_silk_sprint_overlay_4.wav,hornet_silk_sprint_overlay_4.wav,hornet silk sprint overlay 4.wav,
+soundGroups.silkSteps[4],hornet_silk_sprint_overlay_5.wav,hornet_silk_sprint_overlay_5.wav,hornet silk sprint overlay 5.wav,
+soundGroups.silkSteps[5],hornet_silk_sprint_overlay_6.wav,hornet_silk_sprint_overlay_6.wav,hornet silk sprint overlay 6.wav,
+soundGroups.silkSteps[6],hornet_silk_sprint_overlay_7.wav,hornet_silk_sprint_overlay_7.wav,hornet silk sprint overlay 7.wav,
+soundGroups.silkSteps[7],hornet_silk_sprint_overlay_8.wav,hornet_silk_sprint_overlay_8.wav,hornet silk sprint overlay 8.wav,
+soundGroups.scramble[0],hornet_wall_scramble_1.wav,hornet_wall_scramble_1.wav,hornet wall scramble 1.wav,
+soundGroups.scramble[1],hornet_wall_scramble_2.wav,hornet_wall_scramble_2.wav,hornet wall scramble 2.wav,
+soundGroups.scramble[2],hornet_wall_scramble_3.wav,hornet_wall_scramble_3.wav,hornet wall scramble 3.wav,
+soundGroups.attack[0],a1.wav,a1.wav,a1.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/a1.wav
+soundGroups.attack[1],a2.wav,a2.wav,a2.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/a2.wav
+soundGroups.attack[2],a3.wav,a3.wav,a3.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/a3.wav
+soundGroups.attack[3],a4.wav,a4.wav,a4.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/a4.wav
+soundGroups.attack[4],a5.wav,a5.wav,a5.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/a5.wav
+soundGroups.attack[5],a6.wav,,a6.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/a6.wav
+soundGroups.attack[6],a7.wav,,a7.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/a7.wav
+soundGroups.attack[7],a8.wav,a8.wav,a8.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/a8.wav
+soundGroups.attack[8],a9.wav,a9.wav,a9.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/a9.wav
+soundGroups.attack[9],a10.wav,,a10.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/a10.wav
+soundGroups.attack[10],a11.wav,a11.wav,a11.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/a11.wav
+soundGroups.attack[11],a12.wav,a12.wav,a12.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/a12.wav
+soundGroups.attack[12],a13.wav,,a13.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/a13.wav
+soundGroups.attack[13],a17.wav,a17.wav,a17.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/a17.wav
+soundGroups.attack[14],a19.wav,,a19.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/a19.wav
+soundGroups.attack[15],a20.wav,,a20.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/a20.wav
+soundGroups.attack[16],a23.wav,a23.wav,a23.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/a23.wav
+soundGroups.heavy[0],a14.wav,a14.wav,a14.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/a14.wav
+soundGroups.heavy[1],a15.wav,,a15.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/a15.wav
+soundGroups.heavy[2],a16.wav,a16.wav,a16.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/a16.wav
+soundGroups.heavy[3],a18.wav,a18.wav,a18.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/a18.wav
+soundGroups.heavy[4],a21.wav,,a21.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/a21.wav
+soundGroups.heavy[5],a22.wav,,a22.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/a22.wav
+soundGroups.heavy[6],a24.wav,,a24.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/a24.wav
+soundGroups.grunt[0],g1.wav,,g1.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/g1.wav
+soundGroups.grunt[1],g2.wav,g2.wav,g2.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/g2.wav
+soundGroups.grunt[2],g3.wav,g3.wav,g3.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/g3.wav
+soundGroups.grunt[3],g4.wav,g4.wav,g4.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/g4.wav
+soundGroups.grunt[4],g5.wav,g5.wav,g5.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/g5.wav
+soundGroups.grunt[5],g6.wav,g6.wav,g6.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/g6.wav
+soundGroups.grunt[6],g7.wav,g7.wav,g7.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/g7.wav
+soundGroups.grunt[7],g8.wav,g8.wav,g8.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/g8.wav
+soundGroups.grunt[8],g9.wav,g9.wav,g9.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/g9.wav
+soundGroups.grunt[9],g10.wav,g10.wav,g10.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/g10.wav
+soundGroups.grunt[10],g11.wav,g11.wav,g11.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/g11.wav
+soundGroups.grunt[11],g12.wav,g12.wav,g12.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/g12.wav
+soundGroups.grunt[12],g13.wav,g13.wav,g13.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/g13.wav
+soundGroups.grunt[13],g14.wav,g14.wav,g14.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/g14.wav
+soundGroups.grunt[14],g15.wav,g15.wav,g15.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/g15.wav
+soundGroups.grunt[15],g16.wav,g16.wav,g16.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/g16.wav
+soundGroups.grunt[16],g17.wav,,g17.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/g17.wav
+soundGroups.grunt[17],g18.wav,g18.wav,g18.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/g18.wav
+soundGroups.grunt[18],g19.wav,,g19.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/g19.wav
+soundGroups.grunt[19],g20.wav,g20.wav,g20.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/g20.wav
+soundGroups.grunt[20],g21.wav,g21.wav,g21.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/g21.wav
+soundGroups.grunt[21],g22.wav,g22.wav,g22.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/g22.wav
+soundGroups.grunt[22],g23.wav,g23.wav,g23.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/g23.wav
+soundGroups.grunt[23],g24.wav,g24.wav,g24.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/g24.wav
+soundGroups.grunt[24],g25.wav,g25.wav,g25.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/g25.wav
+soundGroups.grunt[25],g26.wav,g26.wav,g26.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/g26.wav
+soundGroups.grunt[26],g27.wav,g27.wav,g27.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/g27.wav
+soundGroups.grunt[27],g28.wav,g28.wav,g28.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/g28.wav
+soundGroups.grunt[28],g29.wav,g29.wav,g29.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/g29.wav
+soundGroups.grunt[29],g30.wav,g30.wav,g30.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/g30.wav
+soundGroups.taunt[0],t1.wav,t1.wav,t1.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/t1.wav
+soundGroups.taunt[1],t2.wav,t2.wav,t2.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/t2.wav
+soundGroups.taunt[2],t3.wav,t3.wav,t3.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/t3.wav
+soundGroups.taunt[3],t4.wav,,t4.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/t4.wav
+soundGroups.cloak[0],hornet_run_start_1.wav,,hornet run start 1.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/hornet_run_start_1.wav
+soundGroups.cloak[1],hornet_run_start_2.wav,,hornet run start 2.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/hornet_run_start_2.wav
+soundGroups.cloak[2],hornet_run_start_3.wav,,hornet run start 3.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/hornet_run_start_3.wav
+soundGroups.cloak[3],hornet_run_start_4.wav,,hornet run start 4.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/hornet_run_start_4.wav
+soundGroups.cloak[4],hornet_run_start_5.wav,,hornet run start 5.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/hornet_run_start_5.wav
+soundGroups.cloak[5],hornet_run_start_6.wav,,hornet run start 6.wav,https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/audio/game/hornet_run_start_6.wav

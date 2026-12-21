@@ -59,7 +59,7 @@ input {
   background: #100d11ed;
   border: 1px solid #ffffff70;
   border-radius: 50%;
-  box-shadow: 0 2px 7px #08071045;
+  box-shadow: 0 2px 5px #08071026;
   touch-action: manipulation;
 }
 #unlock:hover,

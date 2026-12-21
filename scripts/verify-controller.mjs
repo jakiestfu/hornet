@@ -1,19 +1,35 @@
+import { soundFiles, soundGroups } from '../src/sounds.ts'
 import { clamber, mantleTime } from '../src/ledge.ts'
 // Read only text and numeric references. The game bundle does not import them.
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { Controller, motion as m, fixed, step, hunter, unit, fastBind } from '../src/controller.ts'
+import {
+  Controller,
+  anklets,
+  motion as m,
+  fixed,
+  step,
+  hunter,
+  unit,
+  fastBind,
+} from '../src/controller.ts'
 import { clips } from '../src/clips.ts'
 
 const cs =
   'https://raw.githubusercontent.com/ROWANIVERSON-debug/decompiled-silksong/f837dd3a2c4ee0f6a8dcb4dd1f3d54c586b50ff1/Assembly-CSharp/'
 const exportsURL =
   'https://raw.githubusercontent.com/Lilya-xing/Hornet/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/'
+const extra = {
+  'hero_config.hpp':
+    'https://raw.githubusercontent.com/1ceseismic/silksong-agent/cbc308ddebded646e044180a5a6d91d19cf39ee1/sim/silksong_sim/src/hero_config.hpp',
+  'sprint.md':
+    'https://raw.githubusercontent.com/TheNordicOne/SilkSong.RebalancedCrests/a73e54fa4a9fe738e7e1c3e4fc480f7083038a24/docs/knowledge-base/mechanics/sprint.md',
+}
 const directory = process.argv[2]
 async function read(name) {
   if (directory) return readFile(join(directory, name), 'utf8')
-  const response = await fetch((name.endsWith('.cs') ? cs : exportsURL) + name)
+  const response = await fetch(extra[name] ?? (name.endsWith('.cs') ? cs : exportsURL) + name)
   if (!response.ok) throw new Error(name + ' returned ' + response.status)
   return response.text()
 }
@@ -76,7 +92,6 @@ for (const [key, value] of Object.entries({
 for (const [key, value] of Object.entries({
   airSprintTime: m.roll,
   airSprintSpeed: m.airSprint,
-  sprintSpeed: m.sprint,
   accelerate: m.sprintChange,
 }))
   compare(key, value, sprint[key])
@@ -87,6 +102,37 @@ for (const [key, value] of Object.entries({
   ATTACK_QUEUE_STEPS: hunter.buffer / fixed,
 }))
   compare(key, value, field(source, key))
+// The live FSM table and the older crest export disagree on sprint targets.
+const [prefab, runtimeSprint] = await Promise.all([read('hero_config.hpp'), read('sprint.md')])
+for (const [label, speed] of [
+  ['Regular', m.sprint],
+  ['Quick', anklets.speed],
+]) {
+  const row = runtimeSprint
+    .split('\n')
+    .find((line) => line.includes('| `Sprint Speed ' + label + '` |'))
+  assert.ok(row, 'Missing sprint row ' + label)
+  compare('sprint ' + label, speed, Math.abs(Number(row.split('|')[2])))
+}
+for (const [field, value] of Object.entries({
+  SHUTTLECOCK_SPEED: m.sprintJump,
+  WJLOCK_CHAIN_STEPS: m.chainSteps,
+  DOWNSPIKE_ANTIC_DECELERATION: hunter.anticDamping,
+  DOWNSPIKE_ANTIC_CLAMP_VEL_Y_MAX: hunter.anticClamp,
+  DOWNSPIKE_ANTIC_CLAMP_VEL_Y_MIN: -hunter.anticClamp,
+  WALLSLIDE_STICK_TIME: m.wallStick,
+  WALLCLING_DECEL: m.gripBrake,
+  WALLCLING_COOLDOWN: m.gripPause,
+  WALL_STICKY_STEPS: m.wallAwaySteps,
+  WALLJUMP_BROLLY_RAY_LENGTH: m.brollyRay,
+  JUMP_ABILITY_GROUND_RAY_LENGTH: m.groundRay,
+  FLOAT_SPEED: -m.float,
+  WALLSLIDE_SHUTTLECOCK_VEL: m.wallRise,
+})) {
+  const match = prefab.match(new RegExp('\\b' + field + '\\s*=\\s*(-?[0-9.]+)f?;'))
+  assert.ok(match, 'Missing prefab field ' + field)
+  compare(field, value, Number(match[1]))
+}
 compare('fixed step', fixed, config.fixedStep)
 assert.match(
   source,
@@ -101,7 +147,7 @@ for (const where of ['ground', 'air']) {
   compare('fast bind charge', fastBind.charge, stopAt.t * 0.6)
   compare('bind burst duration', +fastBind.burst.toFixed(4), end.t - stopAt.t)
   compare('bind release', fastBind.releaseSpeed, -end.vy)
-  assert.equal(sounds.find((s) => s.clip === 'hornet_bind_pt_2.wav').t, stopAt.t)
+  assert.equal(sounds.find((s) => s.clip === soundFiles.bindBurst).t, stopAt.t)
   if (where === 'ground') {
     assert.deepEqual([start.vx, start.vy], [0, 0])
   } else {
@@ -132,6 +178,44 @@ assert.match(
   source,
   /Jump\.WasReleased\)[\s\S]*?if \(cState\.floating\)\s*\{\s*cState\.floating = false;/,
 )
+// Compare filenames even when the original recording was absent from the local pack.
+for (const [group, table] of Object.entries({
+  attack: 'Attack Normal Hornet Voice',
+  heavy: 'Attack Heavy Hornet Voice',
+  grunt: 'Grunt Hornet Voice',
+  taunt: 'Taunt Hornet Voice',
+  bind: 'Bind Hornet Voice',
+  cloak: 'small_movement_cloak',
+})) {
+  assert.deepEqual(
+    soundGroups[group],
+    config.tables[table].clips.map(([, file]) => file),
+    table,
+  )
+}
+for (const [action, key, at = 0] of [
+  ['jump', 'jump'],
+  ['wall_jump', 'wallJump'],
+  ['double_jump', 'doubleJump'],
+  ['dash', 'dash'],
+  ['land_hard', 'hardLand'],
+  ['hunter_attack', 'slash'],
+  ['hunter_wall_slash', 'slash'],
+  ['hunter_attack_alt', 'alternate'],
+  ['hunter_attack_up', 'up'],
+  ['hunter_attack_down', 'dive', hunter.antic],
+  ['hunter_taunt', 'tauntSilk'],
+  ['hunter_taunt', 'taunt'],
+  ['hunter_taunt', 'tauntSword', 9 / 24],
+  ['needle_wall_hit', 'clawlineHit', 0.15],
+  ...['ground', 'air'].flatMap((place) =>
+    ['bindStart', 'bindLoop', 'bindCloak'].map((id) => ['hunter_bind_' + place, id]),
+  ),
+]) {
+  const event = config.actions[action].sounds.find((s) => s.clip === soundFiles[key])
+  assert.ok(event, 'Missing ' + key + ' in ' + action)
+  compare(action + ' ' + key, at, event.t)
+}
 const hardLanding = config.actions.land_hard.sounds
 assert.equal(config.actions.land_soft.sounds[0].clip, 'hornet_land_hard_surface.wav')
 assert.equal(hardLanding[0].clip, 'hornet_land_hard_new.wav')

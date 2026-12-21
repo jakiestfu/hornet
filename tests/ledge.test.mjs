@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Controller } from '../src/controller.ts'
-import { advance, fracture, cellContact } from '../src/fracture.ts'
+import { advance, fracture, intact, imageContact } from '../src/fracture.ts'
 const platform = { left: 300, right: 500, top: 400 }
 const world = { width: 800, height: 700, platforms: [platform] }
 function actor(x, dir = 1) {
@@ -76,12 +76,18 @@ test('a lost target cancels a pull or mantle, and jump cancels a mantle into a f
   assert.deepEqual(m.events, ['jump'])
   assert.ok(m.vy < 0 && m.extraJump)
 })
-test('an empty shard cannot support a pogo and moving pieces bounce on a platform', () => {
-  const cells = fracture(200, 160, () => 0.5)
+test('a pogo passes through a chipped opening to the next solid point', () => {
   const box = { left: 0, top: 0, width: 200, height: 160 }
-  const hit = { x: 20, y: 35, from: { x: 20, y: -5 }, radius: 0 }
-  assert.deepEqual(cellContact(cells.shift(), box, hit), { x: 20, y: 0 })
-  assert.ok(!cells.some((c) => cellContact(c, box, hit)))
+  const hit = { x: 100, y: 2, from: { x: 100, y: -5 }, radius: 0 }
+  const contact = imageContact(intact, box, hit)
+  assert.deepEqual(contact, { x: 100, y: 0 })
+  const { remaining } = fracture(intact, box, contact, 0, 1, () => 0.5)
+  assert.equal(imageContact(remaining, box, hit), null)
+  const next = imageContact(remaining, box, { ...hit, y: 65 })
+  assert.equal(next.x, 100)
+  assert.ok(next.y > 25 && next.y < 45)
+})
+test('moving pieces bounce on a platform', () => {
   const d = { x: 340, y: 389, vx: 30, vy: 135, spin: 300, angle: 0, age: 0, bottom: 10 }
   advance(d, world, 1 / 60)
   assert.equal(d.y, 390)

@@ -2,6 +2,9 @@ MIT License
 
 Copyright (c) 2026 Jacob Kelley
 Copyright (c) 2023 Arjun Barrett (fflate)
+Copyright (c) 2018 Mike Fogel <mike@fogel.ca> (polygon-clipping)
+Copyright (c) 2016 Alexander Milevski <info@w8r.name> (Martinez portions of polygon-clipping)
+Copyright (c) 2019 Alexander Milevski <info@w8r.name> (splaytree)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

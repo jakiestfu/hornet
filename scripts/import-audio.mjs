@@ -1,9 +1,12 @@
 // Local sources only. The upstream file listing and cue tables are linked in SOURCES.md.
 import { readFile, writeFile, readdir, stat, mkdir } from 'node:fs/promises'
 import { basename, join } from 'node:path'
-import { readArchive, soundName } from '../src/audio.ts'
+import { readArchive } from '../src/audio.ts'
+import { basename as id, soundName } from '../src/sounds.ts'
 
-const inputs = process.argv.slice(2)
+const args = process.argv.slice(2)
+const missingOnly = args.includes('--missing')
+const inputs = args.filter((arg) => arg !== '--missing')
 if (!inputs.length) throw new Error('Pass a local sound folder, ZIP or individual audio files')
 const selected = Object.create(null)
 for (const input of inputs) {
@@ -23,5 +26,12 @@ for (const input of inputs) {
 const keys = Object.keys(selected)
 if (!keys.length) throw new Error('No supported Hornet sound cues found. Previous pack unchanged.')
 await mkdir('assets/audio', { recursive: true })
-for (const key of keys) await writeFile(join('assets/audio', key), selected[key])
-console.log('Imported', keys.length, 'local sounds:', keys.sort().join(', '))
+const existing = new Set((await readdir('assets/audio')).filter(soundName).map(id))
+const imported = []
+for (const key of keys) {
+  if (missingOnly && existing.has(id(key))) continue
+  await writeFile(join('assets/audio', key), selected[key])
+  imported.push(key)
+  existing.add(id(key))
+}
+console.log('Imported', imported.length, 'local sounds', imported.sort().join(', '))

@@ -1,63 +1,105 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { imageEdges } from '../src/terrain.ts'
-import { cellContact, fracture, remainder, splinters } from '../src/fracture.ts'
+import { crossings, imageContact, intact, remainder, fracture, splinters } from '../src/fracture.ts'
 import { Controller, radius } from '../src/controller.ts'
 
 const box = { left: 35, top: 300, right: 235, bottom: 460 }
-test('chipped image edges retain support only along the remaining pixels', () => {
-  const cells = fracture(200, 160, () => 0.5)
+const photo = { left: 0, top: 0, width: 800, height: 600 }
+const center = { x: 400, y: 300 }
+const fixed = () => 0.5
+
+test('an impact splits only the wall it crosses, including when cropped', () => {
   const crop = { left: 45, top: 315, right: 223, bottom: 443 }
-  assert.deepEqual(imageEdges(box, crop, cells), imageEdges(box, crop))
-  cells.splice(5, 1)
-  const { platforms, walls } = imageEdges(box, crop, cells)
+  assert.deepEqual(imageEdges(box, crop, intact), imageEdges(box, crop))
+  const rect = { ...box, width: 200, height: 160 }
+  const { remaining } = fracture(intact, rect, { x: 45, y: 360 }, 0, 1, fixed)
+  const { platforms, walls } = imageEdges(box, crop, remaining)
   assert.equal(platforms.length, 2)
-  assert.deepEqual(
-    walls.filter((w) => w.side === 1).map((w) => [w.top, w.bottom]),
-    [
-      [315, 340],
-      [380, 443],
-    ],
-  )
+  const left = walls.filter((w) => w.side === 1)
+  assert.equal(left[0].top, 315)
+  assert.ok(left[0].bottom < 360)
+  assert.ok(left.at(-1).top > 360)
+  assert.equal(left.at(-1).bottom, 443)
   assert.equal(walls.filter((w) => w.side === -1).length, 1)
-})
-test('no internal grid in the silhouette, and chips stay small on a large photo', () => {
-  const cells = fracture(200, 160, () => 0.5)
-  cells.splice(6, 1)
-  const path = remainder(cells)
-  assert.ok(path.startsWith('polygon(evenodd,'))
-  assert.ok(!path.includes('60% 50%'))
-  const photo = { width: 1600, height: 900 }
-  for (const cell of fracture(photo.width, photo.height, () => 0.4)) {
-    for (const { vertices, center } of splinters(cell, photo, () => 0.999))
-      for (const p of vertices)
-        assert.ok(
-          Math.hypot((p.x - center.x) * photo.width, (p.y - center.y) * photo.height) <= 14.001,
-        )
-  }
-})
-test('a glancing slash starts at the closest remaining edge and misses open space', () => {
-  const [cell] = fracture(200, 160, () => 0.5)
-  const area = { left: 20, top: 10, width: 200, height: 160 }
-  const graze = { x: 70, y: 32, radius: 10 }
-  assert.deepEqual(cellContact(cell, area, graze), { x: 60, y: 32 })
-  assert.deepEqual(cellContact(cell, area, { x: 63, y: 54, radius: 5 }), { x: 60, y: 50 })
-  assert.equal(cellContact(cell, area, { ...graze, radius: 9 }), null)
+  assert.ok(!left.some((w) => w.top < 360 && w.bottom > 360))
 })
 
-test('a chip separates into three sizes of textured debris', () => {
-  const area = { width: 800, height: 600 }
-  const [cell] = fracture(area.width, area.height, () => 0.5)
-  const pieces = splinters(cell, area, () => 0.5)
+test('damage makes a compact chipped opening even on large artwork', () => {
+  for (const [width, height] of [
+    [800, 600],
+    [3840, 2160],
+  ]) {
+    const { removed, remaining } = fracture(
+      intact,
+      { left: 0, top: 0, width, height },
+      center,
+      0,
+      1,
+      fixed,
+    )
+    const path = remainder(remaining)
+    assert.ok(path.startsWith('polygon(evenodd,'))
+    assert.ok(!path.includes('NaN'))
+    const start = { x: center.x / width, y: center.y / height }
+    const span = (step) => {
+      const edges = crossings(removed, start, step)
+      return edges.at(-1) - edges[0]
+    }
+    const w = span({ x: 1 / width, y: 0 }),
+      h = span({ x: 0, y: 1 / height })
+    assert.ok(w > 75 && w < 125 && h > 50 && h < 95)
+    // No large straight facets around the opening.
+    for (const [ring] of removed)
+      for (let i = 1; i < ring.length; i++) {
+        const [x, y] = ring[i]
+        const [prevX, prevY] = ring[i - 1]
+        assert.ok(Math.hypot((x - prevX) * width, (y - prevY) * height) < 12)
+      }
+  }
+})
+
+test('overlapping swings keep previous holes open and only eject newly removed art', () => {
+  const first = fracture(intact, photo, center, -0.4, 1, fixed)
+  const graze = imageContact(first.remaining, photo, { ...center, radius: 40 })
+  assert.ok(graze && graze.y !== center.y)
+  const second = fracture(first.remaining, photo, graze, 0.45, 1, fixed)
+  const empty = { ...center, radius: 0 }
+  assert.equal(imageContact(second.remaining, photo, empty), null)
+  assert.equal(imageContact(second.removed, photo, empty), null)
+  const chips = splinters(second.removed, photo, 24, fixed)
+  assert.ok(chips.length > 6)
+  for (const { center } of chips) {
+    const point = { x: center.x * photo.width, y: center.y * photo.height, radius: 0 }
+    assert.ok(imageContact(first.remaining, photo, point))
+    assert.equal(imageContact(second.remaining, photo, point), null)
+  }
+})
+
+test('a glancing slash starts at the closest remaining edge and misses open space', () => {
+  const area = { left: 20, top: 10, width: 40, height: 40 }
+  const graze = { x: 70, y: 32, radius: 10 }
+  assert.deepEqual(imageContact(intact, area, graze), { x: 60, y: 32 })
+  assert.deepEqual(imageContact(intact, area, { x: 63, y: 54, radius: 5 }), { x: 60, y: 50 })
+  assert.equal(imageContact(intact, area, { ...graze, radius: 9 }), null)
+})
+
+test('three sizes of textured debris stay small on a large photo', () => {
+  const pieces = splinters(intact, photo, 3, fixed)
   assert.deepEqual(
     pieces.map((piece) => piece.radius),
     [12, 7, 4],
   )
-  for (const { vertices } of pieces)
+  for (const { vertices, center } of splinters(intact, photo, 24, () => 0.999)) {
     for (const v of vertices) {
       assert.ok(v.x >= 0 && v.x <= 1 && v.y >= 0 && v.y <= 1)
+      assert.ok(
+        Math.hypot((v.x - center.x) * photo.width, (v.y - center.y) * photo.height) <= 14.001,
+      )
     }
+  }
 })
+
 test('a slim gutter permits climbing, then releases Hornet when the wall breaks', () => {
   const world = { ...imageEdges(box, box), width: 800, height: 900 }
   const m = Object.assign(new Controller(), { entering: false, x: radius, y: 410, vy: 30 })

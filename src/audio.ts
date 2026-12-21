@@ -1,5 +1,8 @@
+import { basename, cue, voices, steps, soundName, firstBatch } from './sounds.ts'
 import { unzipSync } from 'fflate'
-import { throwAt, type Controller, type Effect } from './controller.ts'
+import type { Controller, Effect } from './controller.ts'
+export { soundName } from './sounds.ts'
+
 export const tinkPitch = [0.85, 1.15] as const
 // The first glyph rings on its own. Each extra glyph adds one step up to a full hit.
 export const fullSmashLetters = 8
@@ -8,67 +11,7 @@ export function letterSmashGain(count: number) {
   return smashGain * Math.max(0, Math.min(1, (count - 1) / (fullSmashLetters - 1)))
 }
 // Stagger the accents and cap their number so dense lines don't stack dozens of voices.
-const tinkGains = [0.64, 0.32, 0.18]
-const range = (prefix: string, count: number) =>
-  Array.from({ length: count }, (_, i) => prefix + (i + 1))
-const surface = (type: string) => range('hornet_footstep_' + type + '_0', 8)
-const voices = {
-  bind: range('bind', 4),
-  tink: range('tink_option_0', 8).slice(3),
-  hard: surface('hard'),
-  silkSteps: range('hornet_silk_sprint_overlay_', 8),
-  scramble: range('hornet_wall_scramble_', 3),
-  attack: range('a', 23).filter((x) => !['a14', 'a15', 'a16', 'a18', 'a21', 'a22'].includes(x)),
-  grunt: range('g', 30),
-  taunt: range('t', 4),
-  cloak: range('hornet_run_start_', 6),
-}
-const accepted = new Set([
-  ...Object.values(voices).flat(),
-  'hornet_silk_sprint_start_burst',
-  'hornet_wall_jump_kickoff_1',
-  'hornet_jump_ss',
-  'hornet_double_jump',
-  'hornet_bind',
-  'hornet_bind_pt_1',
-  'hornet_bind_pt_2',
-  'hornet_bind_loop',
-  'hornet_cloak_swish_for_umbrella_quest_fin',
-  'hornet_tool_quickbind_needles',
-  'hero_dash',
-  'hornet_needle_dash',
-  'hornet_land_bone',
-  'hornet_land_hard_new',
-  'hornet_taunt_silk',
-  'hornet_taunt',
-  'sword_5',
-  ...range('hornet_sword_', 4),
-  'hornet_superjump_pt_1_into_position',
-  'hornet_superjump_pt_2_charge_2d',
-  'hornet_superjump_pt_4_throw',
-  'hornet_superjump_pt_5_needle_impact_2d',
-  'sword_terrain_temp',
-  'coral_wall_damage_2',
-  'hornet_umbrella_floating_loop',
-  'step_walk',
-  'step_run',
-  'step_sprint',
-  'step_climb',
-  'step_slide',
-])
-function basename(name: string) {
-  return name
-    .split(/[\\/]/)
-    .at(-1)!
-    .toLowerCase()
-    .replace('hornet_land_hard new', 'hornet_land_hard_new')
-    .replace(/\.(wav|mp3|ogg|m4a)$/, '')
-}
-export function soundName(name: string) {
-  const suffix = name.match(/\.(wav|mp3|ogg|m4a)$/i)
-  const key = basename(name)
-  return suffix && accepted.has(key) ? key + suffix[0].toLowerCase() : null
-}
+const tinkGains = [0.42, 0.21, 0.12]
 export function readArchive(bytes: Uint8Array) {
   let total = 0
   return unzipSync(bytes, {
@@ -166,7 +109,7 @@ export class AudioBank {
     let decoded = 0
     const decode = async (name: string, bytes: ArrayBuffer) => {
       const k = basename(name)
-      if (!accepted.has(k)) return
+      if (!soundName(name)) return
       try {
         const buffer = await context.decodeAudioData(bytes)
         if (this.context !== context) return
@@ -179,9 +122,8 @@ export class AudioBank {
     for (const file of Array.from(files)) {
       if (/\.zip$/i.test(file.name)) {
         const archive = readArchive(new Uint8Array(await file.arrayBuffer()))
-        // Decode contacts in the first batch, ahead of the larger voice bank.
-        const priority = (name: string) =>
-          /^(tink_option_|coral_wall_damage_2)/.test(basename(name))
+        // Decode the swing and contacts in the first batch, ahead of the larger voice bank.
+        const priority = (name: string) => firstBatch.has(basename(name))
         const entries = Object.entries(archive).sort(
           ([a], [b]) => Number(priority(b)) - Number(priority(a)),
         )
@@ -204,7 +146,7 @@ export class AudioBank {
     s.buffer = buf
     s.playbackRate.value = pitch
     g.gain.value = volume * this.volume
-    if (key === 'coral_wall_damage_2') this.damageLevel = g.gain
+    if (key === cue.crush) this.damageLevel = g.gain
     s.connect(g).connect(ctx.destination)
     this.active.add(s)
     s.onended = () => this.active.delete(s)
@@ -243,10 +185,11 @@ export class AudioBank {
     this.previous.set(group, key)
     const levels: Partial<Record<keyof typeof voices, number>> = {
       tink: tinkGains[this.tinks],
-      attack: 0.65,
+      attack: 0.7,
+      heavy: 0.85,
       grunt: 0.7,
-      taunt: 0.48,
-      bind: 0.64,
+      taunt: 0.9,
+      bind: 0.75,
       hard: 1.5,
       scramble: 0.82,
       silkSteps: 0.095,
@@ -267,7 +210,7 @@ export class AudioBank {
     let pitch = 0.91 + Math.random() * 0.18
     if (Math.abs(pitch - this.previousPitch) < 0.035) pitch += pitch < 1 ? 0.09 : -0.09
     this.previousPitch = pitch
-    this.play('coral_wall_damage_2', gain, 0, pitch)
+    this.play(cue.crush, gain, 0, pitch)
   }
   private smash(gain: number) {
     if (gain <= this.damageGain) return
@@ -283,15 +226,15 @@ export class AudioBank {
       this.damageGain = this.tinks = 0
       this.damageLevel = undefined
     }
-    if (e === 'soarHit' || e === 'soar') this.stopSoar()
+    if (e === 'soarHit' || e === 'soar' || e === 'soarApex') this.stopSoar()
     if (!this.enabled) return
     switch (e) {
       case 'bind':
         this.pick('bind')
-        this.play('hornet_tool_quickbind_needles', 0.78)
-        this.play('hornet_bind_pt_1')
-        this.play('hornet_cloak_swish_for_umbrella_quest_fin')
-        this.bindLoop = this.play('hornet_bind_loop')
+        this.play(cue.bindNeedles, 0.78, 0.3)
+        this.play(cue.bindStart)
+        this.play(cue.bindCloak)
+        this.bindLoop = this.play(cue.bindLoop)
         if (this.bindLoop) this.bindLoop.loop = true
         break
       case 'bindCancel':
@@ -299,28 +242,23 @@ export class AudioBank {
         break
       case 'bindBurst':
         this.stopBindLoop()
-        if (this.buffers.has('hornet_bind_pt_2')) this.play('hornet_bind_pt_2')
+        if (this.buffers.has(cue.bindBurst)) this.play(cue.bindBurst)
         // The supplied combined recording has a lead-in before the burst.
-        else this.play('hornet_bind', 0.72, 0, 1, 0.26)
+        else this.play(cue.bind, 0.72, 0, 1, 0.26)
         break
       case 'jump':
         if (m.wallJumpAge !== 0) this.pick('grunt')
-        this.play(
-          m.wallJumpAge === 0 ? 'hornet_wall_jump_kickoff_1' : 'hornet_jump_ss',
-          0.5,
-          0,
-          0.9 + Math.random() * 0.2,
-        )
+        this.play(m.wallJumpAge === 0 ? cue.wallJump : cue.jump, 0.5, 0, 0.9 + Math.random() * 0.2)
         break
       case 'double':
-        this.play('hornet_double_jump')
+        this.play(cue.doubleJump)
         break
       case 'dash':
-        this.play('hero_dash')
+        this.play(cue.dash)
         this.pick('grunt')
         break
       case 'clawline':
-        this.play('hornet_needle_dash')
+        this.play(cue.clawline)
         this.pick('attack')
         break
       case 'hardLand':
@@ -328,20 +266,43 @@ export class AudioBank {
         const hard = e === 'hardLand'
         // HeroAudioController.hardLanding is independent of the footstep surface.
         // The supplied pack omits this source. Preserve the one-sample fallback.
-        if (hard && this.buffers.has('hornet_land_hard_new')) this.play('hornet_land_hard_new')
-        else this.play('hornet_land_bone', hard ? 2 : 1)
+        if (hard && this.buffers.has(cue.hardLand)) this.play(cue.hardLand)
+        else this.play(cue.land, hard ? 2 : 1)
         if (hard) this.pick('grunt')
         break
       }
       case 'soar':
         this.soarCues = [
-          this.play('hornet_superjump_pt_1_into_position'),
-          this.play('hornet_superjump_pt_2_charge_2d', 1, 0.13),
-          this.play('hornet_superjump_pt_4_throw', 1, throwAt),
+          this.play(cue.soarStart, 1, 0, 0.95 + Math.random() * 0.1),
+          this.play(cue.soarCharge),
         ]
         break
-      case 'soarHit':
-        this.play('hornet_superjump_pt_5_needle_impact_2d', 0.7)
+      case 'soarThrow':
+        this.pick('heavy')
+        this.soarCues.push(this.play(cue.soarThrow))
+        break
+      case 'soarHit': {
+        const cast = m.cast?.kind === 'soar' ? m.cast : null
+        const distant = cast?.distant && this.buffers.has(cue.soarDistant)
+        this.play(distant ? cue.soarDistant : cue.soarHit, 1, 0, 0.95 + Math.random() * 0.1)
+        if (this.buffers.has(cue.soarAntic))
+          this.soarCues.push(
+            this.play(cue.soarAntic, 1, cast?.wait ?? 0, 0.95 + Math.random() * 0.1),
+          )
+        break
+      }
+      case 'soarLaunch': {
+        // Dash Start invokes DoHardLandingEffectNoHit before the launch cue.
+        if (this.buffers.has(cue.hardLand)) this.play(cue.hardLand)
+        this.play(cue.soarLaunch, 1, 0, 0.95 + Math.random() * 0.1)
+        const flight = this.play(cue.soarFlight)
+        if (flight) flight.loop = true
+        this.soarCues.push(flight)
+        break
+      }
+      case 'soarApex':
+        if (this.buffers.has(cue.hardLand)) this.play(cue.hardLand)
+        this.pick('grunt')
         break
       case 'break':
       case 'tink':
@@ -361,23 +322,31 @@ export class AudioBank {
       case 'needleHit':
         // Wall Needle plays the same terrain clip twice at distinct pitches.
         // The supplied sound pack has tinks but no sword_terrain_temp.
-        if (this.buffers.has('sword_terrain_temp')) {
-          this.play('sword_terrain_temp', 1, 0, 0.75 + Math.random() * 0.5)
-          this.play('sword_terrain_temp', 1, 0, 0.9 + Math.random() * 0.2)
+        if (this.buffers.has(cue.clawlineHit)) {
+          this.play(cue.clawlineHit, 1, 0, 0.75 + Math.random() * 0.5)
+          this.play(cue.clawlineHit, 1, 0, 0.9 + Math.random() * 0.2)
         } else this.coral()
         break
       case 'attack':
         this.pick('attack')
         const slash =
-          'hornet_sword_' +
-          (m.attackDir.y < 0 ? 4 : m.attackDir.y > 0 ? 3 : m.alt && !m.wallStrike ? 2 : 1)
-        this.play(slash, 0.84, m.attackDir.y > 0 ? 0.1 : 0)
+          m.attackDir.y < 0
+            ? cue.up
+            : m.attackDir.y > 0
+              ? cue.dive
+              : m.alt && !m.wallStrike
+                ? cue.alternate
+                : cue.slash
+        // The supplied Hunter pack has only the upward swing. Keep the
+        // action timing and prefer its own recording whenever available.
+        const clip = this.buffers.has(slash) ? slash : cue.up
+        this.play(clip, 1, m.attackDir.y > 0 ? 0.1 : 0)
         break
       case 'taunt':
         this.pick('taunt')
-        this.play('hornet_taunt_silk')
-        this.play('hornet_taunt')
-        this.play('sword_5', 1, 9 / 24)
+        this.play(cue.tauntSilk)
+        this.play(cue.taunt)
+        this.play(cue.tauntSword, 1, 9 / 24)
         this.pick('cloak', 11 / 24)
         break
     }
@@ -386,7 +355,7 @@ export class AudioBank {
     if (!this.enabled) return
     const pose = m.pose
     if (pose === 'glide' && !this.glide) {
-      this.glide = this.play('hornet_umbrella_floating_loop', 2)
+      this.glide = this.play(cue.glide, 2)
       if (this.glide) this.glide.loop = true
     } else if (pose !== 'glide' && this.glide) {
       this.glide.disconnect()
@@ -395,7 +364,7 @@ export class AudioBank {
       this.glide = undefined
     }
     const boosted = pose === 'sprint' && m.silkspeedActive
-    if (boosted && !this.silkRunning) this.play('hornet_silk_sprint_start_burst', 0.06)
+    if (boosted && !this.silkRunning) this.play(cue.sprint, 0.06)
     this.silkRunning = boosted
     if (pose !== this.lastPose) {
       this.stepTime = 0
@@ -408,12 +377,13 @@ export class AudioBank {
       const interval = {
         walk: 5 / 12,
         run: 5 / 15,
-        sprint: 4 / (16 * m.sprintRate),
+        sprint: 4 / m.sprintFps,
         climb: 5 / 12,
         slide: 1,
       }
       if (Object.hasOwn(interval, pose)) {
-        if (this.buffers.has('step_' + pose)) this.play('step_' + pose)
+        const sample = steps[pose as keyof typeof steps]
+        if (this.buffers.has(sample)) this.play(sample)
         else if (pose === 'climb') this.pick('scramble')
         else if (pose !== 'slide') this.pick('hard')
         if (boosted) this.pick('silkSteps')

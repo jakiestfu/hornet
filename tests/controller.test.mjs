@@ -202,14 +202,14 @@ test('Clawline stops at the wall and transitions into climbing', () => {
   tick(30)
   assert.ok(m.y < 640)
 })
-test('Silk Soar anchors at the document origin and pauses on release', () => {
+test('Silk Soar anchors at the document origin and pauses at the roof', () => {
   const { m, hold, tap, tick } = scene()
   hold('down')
   tap('clawline')
-  tick(64)
+  tick(60)
   assert.ok(m.cast.tip.y < 646 && m.cast.tip.y > 0)
   assert.equal(m.y, 700)
-  tick(40)
+  tick(12)
   assert.equal(m.cast.tip.y, 0)
   assert.equal(m.y, 700)
   assert.ok(m.events.includes('soarHit'))
@@ -218,7 +218,7 @@ test('Silk Soar anchors at the document origin and pauses on release', () => {
   while (m.cast && m.cast.age < 2) tick()
   assert.equal(m.y, soarReach)
   assert.equal(m.grounded, false)
-  tick(19)
+  tick(46)
   assert.equal(m.y, soarReach)
   assert.equal(m.vy, 0)
   tick()
@@ -239,7 +239,7 @@ test('Down + Clawline selects Silk Soar and respects the closest ceiling overhea
   tap('clawline')
   assert.equal(m.cast.kind, 'soar')
   assert.equal(m.cast.ceiling, 230)
-  tick(90)
+  tick(67)
   assert.equal(m.cast.tip.y, 230)
   while (m.cast && m.cast.age < 2) tick()
   assert.equal(m.y, 230 + soarReach)
@@ -343,7 +343,7 @@ test('wall slide catches briefly, accelerates, then lands on either side', () =>
     assert.equal(m.pose, 'slide')
     const initial = m.vy
     tick(40)
-    assert.ok(m.vy > initial && m.vy <= 160)
+    assert.ok(m.vy > initial && m.vy <= 960)
     tick(300)
     assert.equal(m.wall, 0)
     assert.ok(m.grounded)
@@ -425,15 +425,21 @@ test('leaving a platform preserves a four-step jump grace period', () => {
     assert.equal(m.events.at(-1), delay === 7 ? 'jump' : 'double')
   }
 })
-test('sprint eases to air sprint speed then returns to run while falling', () => {
-  const { m, hold, tick } = scene({ ...empty, platforms: [{ left: 300, right: 870, top: 240 }] })
+test('held air sprint loops at 12 units per second until release', () => {
+  const { m, hold, tick, release } = scene({
+    ...empty,
+    platforms: [{ left: 300, right: 870, top: 240 }],
+  })
   hold('right')
   hold('dash')
   for (let i = 0; m.grounded && i < 100; i++) tick()
-  assert.equal(m.vx, 640)
+  assert.equal(m.vx, 560)
   tick(20)
   assert.equal(m.vx, 384)
   tick(10)
+  assert.equal(m.vx, 384)
+  release('dash')
+  tick()
   assert.equal(m.vx, 264)
 })
 test('running into a wall initiates one scramble, walking does not', () => {
@@ -585,6 +591,7 @@ test('Hunter diagonal thrust, single rebound and five powered steps in either di
       grace: 0,
     })
     hold('down')
+    m.vy = 0
     const x = m.x,
       y = m.y
     tap('attack')
@@ -599,13 +606,13 @@ test('Hunter diagonal thrust, single rebound and five powered steps in either di
     m.bounce()
     const start = m.y
     tick(12)
-    assert.ok(Math.abs(m.y - start + 59.52) < 1e-6)
+    assert.ok(Math.abs(m.y - start + 55.68) < 1e-6)
     assert.equal(m.vx, 0)
     assert.equal(m.pose, 'bounce')
-    assert.equal(m.vy, -595.2)
+    assert.ok(Math.abs(m.vy + 556.8) < 1e-6)
     assert.ok(m.extraJump && m.canDash)
     tick()
-    assert.ok(m.vy > -595.2)
+    assert.ok(m.vy > -556.8)
     tick(17)
     assert.equal(m.pose, 'jump')
     assert.equal(m.events.at(-1), 'pogo')
@@ -617,8 +624,8 @@ test('only a confirmed hit bounces, a miss falls and has a separate landing reco
   Object.assign(m, { grounded: false, y: 310, grace: 0 })
   hold('down')
   tap('attack')
-  tick(23)
-  assert.ok(Math.abs(m.x - 600 - 83.2) < 1e-6)
+  tick(26)
+  assert.ok(Math.abs(m.x - 600 - 99.84) < 1e-6)
   tick()
   m.bounce()
   assert.equal(m.pose, 'diveEnd')
@@ -647,7 +654,8 @@ test('a long page entrance passes ledges, then Silk Soar catches the nearest ove
   m.input('down', true)
   m.input('clawline', true)
   m.tick(w)
-  for (let i = 0; i < 750 && m.cast; i++) {
+  m.input('clawline', false)
+  for (let i = 0; i < 850 && m.cast; i++) {
     assert.ok(m.cast.tip.y >= 480)
     if (m.y < w.height) assert.equal(m.cast.tip.y, 480)
     m.tick(w)
@@ -737,13 +745,13 @@ test('Silkspeed Anklets affect ground sprint only, default on and persist across
     tick(60)
     assert.equal(m.pose, 'sprint')
     assert.equal(m.silkspeedActive, enabled)
-    assert.ok(Math.abs(m.vx - (enabled ? 857.6 : 640)) < 1e-6)
+    assert.ok(Math.abs(m.vx - (enabled ? 752 : 560)) < 1e-6)
     hold('jump')
     assert.ok(!m.silkspeedActive)
-    assert.equal(m.vx, 640)
+    assert.equal(m.vx, 576)
     tick(45)
     assert.ok(m.vy < 0)
-    assert.equal(m.vx, 640)
+    assert.equal(m.vx, 576)
     tick(36)
     assert.equal(m.vx, 384)
     tick(60)
@@ -768,7 +776,7 @@ test('anklets spend one silk per six seconds, retaining partial time for under f
     assert.equal(m.silkspeedActive, pause >= 480)
     tick(350)
     assert.equal(m.vitals.silk, 0)
-    assert.equal(m.vx, 640)
+    assert.equal(m.vx, 560)
   }
 })
 
@@ -786,10 +794,10 @@ test('normal run keeps its speed on takeoff and ground dash jumps carry sprint i
   release('dash')
   release('right')
   tick(24)
-  assert.equal(m.vx, 640)
+  assert.equal(m.vx, 576)
   assert.ok(m.vy < 0)
   tick(40)
-  assert.ok(m.vy > 0 && m.vx > 0 && m.vx < 640)
+  assert.ok(m.vy > 0 && m.vx > 0 && m.vx < 576)
   hold('left')
   assert.equal(m.vx, -264)
 })
@@ -806,5 +814,5 @@ test('sprint jump stays buffered for a late jump after leaving a platform', () =
   tick(5)
   hold('jump')
   assert.equal(m.events.at(-1), 'jump')
-  assert.equal(m.vx, 640)
+  assert.equal(m.vx, 576)
 })

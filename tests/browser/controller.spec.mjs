@@ -228,7 +228,7 @@ test('slashing title letters resumes suspended audio with a clear tink over the 
   const tinks = layers.filter(([key]) => key.startsWith('tink_option_'))
   expect(tinks.length).toBeGreaterThanOrEqual(2)
   expect(tinks.length).toBeLessThanOrEqual(3)
-  expect(tinks[0][1]).toBeCloseTo(0.65 * 0.64, 5)
+  expect(tinks[0][1]).toBeCloseTo(0.65 * 0.42, 5)
   expect(tinks[1][0]).not.toBe(tinks[0][0])
   const [, gain] = layers.find(([key]) => key === 'coral_wall_damage_2')
   expect(gain).toBeLessThanOrEqual(0.65 * 0.56 + 1e-6)
@@ -399,6 +399,43 @@ test('Fast Bind uses ground and air poses, real sounds and a single physical bur
   ])
 })
 
+test('forward, alternate, upward and diving swings all start a real needle sound', async ({
+  page,
+}) => {
+  await page.goto('/tests/browser/fixtures/motion.html')
+  await page.waitForFunction(
+    () =>
+      player.grounded &&
+      document.querySelector('hornet-character').sounds.buffers.has('hornet_sword_4'),
+  )
+  for (const [i, aim] of ['', '', 'w', 's'].entries()) {
+    if (aim === 's') {
+      await page.keyboard.down('Space')
+      await page.waitForFunction(() => !player.grounded)
+    }
+    if (aim) await page.keyboard.down(aim)
+    await page.keyboard.press('j')
+    await page.waitForFunction(
+      (n) =>
+        actions.filter((a) => a === 'attack').length === n &&
+        player.attackCooldown <= 0 &&
+        !player.attackTime,
+      i + 1,
+      { timeout: 3000 },
+    )
+    if (aim) await page.keyboard.up(aim)
+    if (aim === 's') await page.keyboard.up('Space')
+    const result = await page.evaluate(() => ({
+      direction: player.attackDir.y,
+      alt: player.alt,
+      sounds: played.filter((s) => s.key.startsWith('hornet_sword_')).map((s) => s.state),
+    }))
+    expect(result.direction).toBe([0, 0, -1, 1][i])
+    expect(result.alt).toBe(i === 1)
+    expect(result.sounds).toEqual(Array(i + 1).fill('running'))
+  }
+})
+
 test('gamepad resumes a suspended context before the first sword sound', async ({ page }) => {
   await page.goto('/tests/browser/fixtures/motion.html')
   await page.waitForFunction(() =>
@@ -407,7 +444,7 @@ test('gamepad resumes a suspended context before the first sword sound', async (
   await page.evaluate(async () => {
     const bank = document.querySelector('hornet-character').sounds
     await bank.context.suspend()
-    pad.connected = pad.buttons[12].pressed = pad.buttons[2].pressed = true
+    pad.connected = pad.buttons[2].pressed = true
   })
   await page.waitForFunction(
     () => played.some((s) => s.key.startsWith('hornet_sword') && s.state === 'running'),
@@ -416,6 +453,52 @@ test('gamepad resumes a suspended context before the first sword sound', async (
   )
   await expect(page.getByRole('button', { name: 'Enable sound' })).toBeHidden()
 })
+test('holding the stick retries a failed audio resume and restores the moss landing', async ({
+  page,
+}) => {
+  await page.goto('/tests/browser/fixtures/motion.html')
+  await page.waitForFunction(
+    () =>
+      player.grounded &&
+      document.querySelector('hornet-character').sounds.buffers.has('hornet_land_moss'),
+  )
+  await page.evaluate(async () => {
+    const ctx = document.querySelector('hornet-character').sounds.context
+    await ctx.suspend()
+    const resume = ctx.resume.bind(ctx)
+    window.attempts = 0
+    ctx.resume = () => (++attempts === 1 ? Promise.reject(new Error('interrupted')) : resume())
+    played.length = 0
+    pad.connected = true
+    pad.axes[0] = 0.85
+  })
+  await page.waitForFunction(
+    () =>
+      attempts >= 2 &&
+      document.querySelector('hornet-character').sounds.context.state === 'running',
+    null,
+    { timeout: 3500 },
+  )
+  await page.evaluate(() => {
+    pad.axes[0] = 0
+  })
+  await page.waitForFunction(() => player.grounded)
+  await page.evaluate(() => {
+    played.length = 0
+    pad.buttons[0].pressed = true
+  })
+  await page.waitForFunction(() => !player.grounded)
+  await page.evaluate(() => {
+    pad.buttons[0].pressed = false
+  })
+  await page.waitForFunction(
+    () => played.some((clip) => clip.key === 'hornet_land_moss' && clip.state === 'running'),
+    null,
+    { timeout: 3000 },
+  )
+  await expect(page.getByRole('button', { name: 'Enable sound' })).toBeHidden()
+})
+
 test('gamepad gives a one-click fallback when resume is blocked and respects mute', async ({
   page,
 }) => {
@@ -567,7 +650,7 @@ test('real text counts drive the impact gains for one, two and full hits', async
     }))
     expect(result.letters).toBe(count)
     expect(result.metal).toHaveLength(Math.min(3, count))
-    expect(result.metal[0]).toBeCloseTo(0.65 * 0.64, 5)
+    expect(result.metal[0]).toBeCloseTo(0.65 * 0.42, 5)
     expect(result.coral).toHaveLength(count === 1 ? 0 : 1)
     if (count > 1)
       expect(result.coral[0]).toBeCloseTo(0.65 * 0.56 * Math.min(1, (count - 1) / 7), 5)
@@ -606,23 +689,17 @@ test('Tools keep grip and anklets together, and enhanced sprint plays silk foots
   ).toBe(1)
 })
 
-test('connecting a pad switches both guides and the quick controls while paused', async ({
-  page,
-}) => {
+test('connecting a pad switches both controls dialogs while paused', async ({ page }) => {
   await page.goto('/#moves')
   const table = page.locator('#moves table')
-  const keys = page.locator('.keys:visible')
+  await expect(page.locator('.keys, main kbd')).toHaveCount(0)
   await expect(table.locator('th')).toHaveText(['Action', 'Keyboard'])
   await expect(table).toContainText('Shift + move')
-  await expect(keys).toContainText('Space')
   await page.evaluate(() => (pad.connected = true))
   await expect(table.locator('th')).toHaveText(['Action', 'Gamepad'])
   await expect(table).toContainText('RT / R2')
   await expect(table).not.toContainText('Shift')
   await expect(table).not.toContainText('Space')
-  await expect(keys).toHaveCount(1)
-  await expect(keys).toContainText('RT')
-  await expect(keys).not.toContainText('Space')
   await page.keyboard.press('Escape')
   await expect(page.locator('hornet-character')).toHaveJSProperty('paused', false)
   await page.evaluate(() => (pad.buttons[9].pressed = true))
@@ -639,6 +716,5 @@ test('connecting a pad switches both guides and the quick controls while paused'
   await page.evaluate(() => (pad.connected = false))
   await expect(dialog).toContainText('Space')
   await expect(dialog).not.toContainText('RT / R2')
-  await expect(keys).toContainText('Space')
   await expect(table.locator('th')).toHaveText(['Action', 'Keyboard'])
 })

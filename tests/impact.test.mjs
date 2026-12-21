@@ -65,16 +65,41 @@ function advance(m, n, contact) {
 }
 
 test('the importer includes the supplied hit recordings without pulling in unrelated audio', () => {
-  for (const file of ['hornet_land_bone.wav', 'tink_option_08.wav', 'coral_wall_damage_2.wav']) {
+  for (const file of ['hornet_land_moss.wav', 'tink_option_08.wav', 'coral_wall_damage_2.wav']) {
     assert.equal(soundName('Hornet/Sounds/' + file), file)
   }
   for (const key of [
     'cursed_cocoon_break',
     'tink_option_01',
-    'hornet_land_moss',
+    'hornet_land_bone',
     'hornet_land_bell',
   ])
     assert.equal(soundName(key + '.wav'), null)
+})
+
+test('each attack plays one needle sound, preferring its own recording and preserving the dive delay', () => {
+  const bank = new AudioBank(),
+    m = actor(),
+    heard = []
+  bank.play = (...args) => heard.push(args)
+  bank.buffers.set('hornet_sword_4', {})
+  for (const full of [false, true]) {
+    if (full) for (const n of [1, 2, 3]) bank.buffers.set('hornet_sword_' + n, {})
+    for (const [y, alt, wallStrike, n] of [
+      [0, false, false, 1],
+      [0, true, false, 2],
+      [0, true, true, 1],
+      [1, false, false, 3],
+      [-1, false, false, 4],
+    ]) {
+      Object.assign(m, { attackDir: { x: y ? 0 : 1, y }, alt, wallStrike })
+      bank.action('attack', m)
+      assert.deepEqual(heard.splice(0), [['hornet_sword_' + (full ? n : 4), 1, y > 0 ? 0.1 : 0]])
+    }
+  }
+  bank.enabled = false
+  bank.action('attack', m)
+  assert.deepEqual(heard, [])
 })
 
 test('only actual hits sound, once per swing even on repeated collision frames', () => {
@@ -215,9 +240,9 @@ test('letter impacts rise evenly to the quieter smash limit and never stack cora
     assert.deepEqual(
       tinks.map(([, gain, delay]) => [gain, delay]),
       [
-        [0.64, 0],
-        [0.32, 0.025],
-        [0.18, 0.05],
+        [0.42, 0],
+        [0.21, 0.025],
+        [0.12, 0.05],
       ].slice(0, count),
     )
     const coral = heard.filter(([key]) => key === 'coral_wall_damage_2')
@@ -277,8 +302,8 @@ test('one surface recording plays at two landing strengths', () => {
   bank.action('land', actor())
   bank.action('hardLand', actor())
   assert.deepEqual(heard, [
-    ['hornet_land_bone', 1],
-    ['hornet_land_bone', 2],
+    ['hornet_land_moss', 1],
+    ['hornet_land_moss', 2],
   ])
 })
 
@@ -315,7 +340,8 @@ test('a hard fall prefers the dedicated impact while a surface landing stays dis
   bank.action('soarApex', actor())
   assert.deepEqual(sounds, [
     ['hornet_land_hard_new', 1],
-    ['hornet_land_bone', 1],
-    ['hornet_superjump_pt_5_needle_impact_2d', 0.7],
+    ['hornet_land_moss', 1],
+    ['hornet_superjump_pt_5_needle_impact_2d', 1],
+    ['hornet_land_hard_new', 1],
   ])
 })

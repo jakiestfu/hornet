@@ -8,7 +8,6 @@ const decay = (age: number) => 1 - age
 export const profiles = {
   EnemyKillShake: { magnitude: 0.1, duration: 0.12, decay },
   AverageShake: { magnitude: 0.18, duration: 0.2, decay },
-  SoarCatch: { magnitude: 0.32, duration: 0.21, decay },
   FallRumble: { magnitude: 0.035, duration: Infinity, decay: () => 1 },
 }
 
@@ -29,10 +28,16 @@ export class CameraShake {
   random = Math.random
 
   action(effect: Effect) {
-    if (effect === 'tink' || effect === 'break' || effect === 'letter')
+    if (
+      effect === 'tink' ||
+      effect === 'break' ||
+      effect === 'letter' ||
+      effect === 'bind' ||
+      effect === 'bindBurst' ||
+      effect === 'soarHit'
+    )
       this.play(profiles.EnemyKillShake)
-    if (effect === 'hardLand' || effect === 'soarHit') this.play(profiles.AverageShake)
-    if (effect === 'soarApex') this.play(profiles.SoarCatch)
+    if (effect === 'hardLand' || effect === 'soarApex') this.play(profiles.AverageShake)
   }
   play(profile: ShakeProfile) {
     if (this.mode !== 'off' && profile.duration > 0) this.active.push({ profile, age: 0 })

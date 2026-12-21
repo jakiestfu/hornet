@@ -1,6 +1,18 @@
+import clipping, { type MultiPolygon, type Pair, type Ring } from 'polygon-clipping'
 import type { Point, World } from './controller.ts'
-export type Cell = { center: Point; vertices: Point[] }
+export type Outline = MultiPolygon
 type Box = { left: number; top: number; width: number; height: number }
+export const intact: Outline = [
+  [
+    [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+      [0, 0],
+    ],
+  ],
+]
 const dot = (p: Point, q: Point) => p.x * q.x + p.y * q.y
 const delta = (p: Point, q: Point) => ({ x: p.x - q.x, y: p.y - q.y })
 const mix = (a: Point, b: Point, t: number) => ({
@@ -13,144 +25,173 @@ export const pixel = (p: Point, r: Box) => ({
 })
 export const percent = (p: Point) => p.x * 100 + '% ' + p.y * 100 + '%'
 
-// A jittered Voronoi partition. Keep vertices normalized for responsive images.
-export function fracture(width: number, height: number, random = Math.random): Cell[] {
-  // Keep shards at needle scale instead of scaling the same twenty
-  // polygons to fill a poster. Cap the partition cost for full-page images.
+// Keep the old size-based hit counts independent of the shape of each cut.
+export function durability({ width, height }: Box) {
   const spacing = Math.max(34, Math.sqrt((width * height) / 288))
-  const cols = Math.min(24, Math.max(5, Math.floor(width / spacing)))
+  const columns = Math.min(24, Math.max(5, Math.floor(width / spacing)))
   const rows = Math.min(24, Math.max(4, Math.floor(height / spacing)))
-  const seeds = Array.from({ length: cols * rows }, (_, i) => ({
-    x: (width * ((i % cols) + 0.06 + random() * 0.88)) / cols,
-    y: (height * (Math.floor(i / cols) + 0.06 + random() * 0.88)) / rows,
-  }))
-  // Each point is at most one grid diagonal from its nearest seed.
-  const cutoff = 2 * Math.hypot(width / cols, height / rows)
-  return seeds.map((seed) => {
-    let vertices = [
-      { x: 0, y: 0 },
-      { x: width, y: 0 },
-      { x: width, y: height },
-      { x: 0, y: height },
-    ]
-    for (const other of seeds) {
-      if (
-        other === seed ||
-        Math.abs(seed.x - other.x) > cutoff ||
-        Math.abs(seed.y - other.y) > cutoff
-      )
-        continue
-      const normal = delta(other, seed),
-        middle = mix(seed, other, 0.5)
-      const next: Point[] = []
-      let a = vertices.at(-1)!
-      for (const b of vertices) {
-        const da = dot(delta(a, middle), normal),
-          db = dot(delta(b, middle), normal)
-        if (da < 0 !== db < 0) next.push(mix(a, b, da / (da - db)))
-        if (db < 0) next.push(b)
+  const health = columns * rows
+  return { health, damage: Math.max(4, Math.min(10, Math.ceil(health / 16))) }
+}
+
+// Keep cut coordinates relative to the artwork, including after a reflow.
+const local = (p: Point, box: Box) => ({
+  x: (p.x - box.left) / box.width,
+  y: (p.y - box.top) / box.height,
+})
+
+// Return alternating entry and exit distances along origin + t * step.
+// Both the swept needle and the four climbable edges use the painted outline.
+export function crossings(shape: Outline, origin: Point, step: Point) {
+  const values: number[] = []
+  const side = ([x, y]: Pair) => (x - origin.x) * step.y - (y - origin.y) * step.x
+  for (const polygon of shape)
+    for (const ring of polygon) {
+      let a = ring[0],
+        da = side(a)
+      for (let i = 1; i < ring.length; i++) {
+        const b = ring[i],
+          db = side(b)
+        if (da < 0 !== db < 0) {
+          const t = da / (da - db)
+          values.push(
+            Math.abs(step.x) > Math.abs(step.y)
+              ? (a[0] - origin.x + t * (b[0] - a[0])) / step.x
+              : (a[1] - origin.y + t * (b[1] - a[1])) / step.y,
+          )
+        }
+        a = b
+        da = db
+      }
+    }
+  return values.sort((a, b) => a - b)
+}
+
+export function imageContact(
+  shape: Outline,
+  box: Box,
+  hit: Point & { from?: Point; radius: number },
+) {
+  const start = hit.from ?? hit
+  const origin = local(start, box)
+  const step = delta(local(hit, box), origin)
+  const swept = step.x !== 0 || step.y !== 0
+  const spans = crossings(shape, origin, swept ? step : { x: 1, y: 0 })
+  for (let i = 0; i < spans.length; i += 2) {
+    if (spans[i + 1] < -1e-8) continue
+    if (spans[i] <= 0) return start
+    if (swept) return spans[i] <= 1 + 1e-8 ? mix(start, hit, Math.min(1, spans[i])) : null
+    break
+  }
+  if (swept) return null
+  // A grazing hit can be centered outside the photo or inside an old cut.
+  let contact: Point | null = null
+  let nearest = hit.radius ** 2
+  for (const polygon of shape)
+    for (const ring of polygon) {
+      let a = pixel({ x: ring[0][0], y: ring[0][1] }, box)
+      for (let i = 1; i < ring.length; i++) {
+        const b = pixel({ x: ring[i][0], y: ring[i][1] }, box)
+        const v = delta(b, a)
+        const t = Math.min(1, Math.max(0, dot(delta(hit, a), v) / dot(v, v)))
+        const point = mix(a, b, t)
+        const d = delta(hit, point)
+        if (dot(d, d) <= nearest) {
+          nearest = dot(d, d)
+          contact = point
+        }
         a = b
       }
-      vertices = next
     }
-    const normalize = (p: Point) => ({ x: p.x / width, y: p.y / height })
-    return { center: normalize(seed), vertices: vertices.map(normalize) }
-  })
+  return contact
 }
 
-// Sweep the diving point through the convex cell, or test a slash circle
-// against its edges. Return the first dive contact or closest point on solid art.
-export function cellContact(cell: Cell, box: Box, hit: Point & { from?: Point; radius: number }) {
-  const start = hit.from ?? hit
-  let enter = 0,
-    exit = 1,
-    inside = true,
-    nearest = Infinity
-  let contact: Point | null = null
-  let a = pixel(cell.vertices.at(-1)!, box)
-  for (const vertex of cell.vertices) {
-    const b = pixel(vertex, box),
-      v = delta(b, a),
-      normal = { x: -v.y, y: v.x }
-    const da = dot(delta(start, a), normal),
-      db = dot(delta(hit, a), normal)
-    if (hit.from) {
-      if (da < 0 && db < 0) return null
-      if (da < 0) enter = Math.max(enter, da / (da - db))
-      if (db < 0) exit = Math.min(exit, da / (da - db))
-    } else if (db < 0) {
-      inside = false
-      const t = Math.min(1, Math.max(0, dot(delta(hit, a), v) / dot(v, v)))
-      const point = mix(a, b, t)
-      const d = delta(hit, point)
-      const distance = dot(d, d)
-      if (distance < nearest) {
-        contact = point
-        nearest = distance
-      }
-    }
-    a = b
+// A strike punches out a cluster at the actual point of contact. Break up
+// the large facets first, then chip their rims at progressively smaller scales.
+export function fracture(
+  shape: Outline,
+  box: Box,
+  contact: Point,
+  angle: number,
+  scale: number,
+  random = Math.random,
+) {
+  const origin = local(contact, box)
+  const radius = Math.min(34 * scale, Math.min(box.width, box.height) * 0.23)
+  const theta = angle + (random() - 0.5) * 0.55
+  const c = Math.cos(theta),
+    s = Math.sin(theta)
+  const phase = random() * 2 * Math.PI
+  let rim = Array.from({ length: 10 }, () => 0.76 + 0.4 * random())
+  for (const roughness of [0.22, 0.11, 0.052]) {
+    rim = rim.flatMap((r, i) => [
+      r,
+      (r + rim[(i + 1) % rim.length]) / 2 + (random() * 2 - 1) * roughness,
+    ])
   }
-  if (hit.from) return enter <= exit ? mix(start, hit, enter) : null
-  if (inside) return hit
-  return nearest <= hit.radius ** 2 ? contact : null
+  const point = (a: number, r: number): Pair => {
+    const x = radius * (0.14 + 1.4 * r * Math.cos(a))
+    const y = radius * r * Math.sin(a)
+    return [origin.x + (x * c - y * s) / box.width, origin.y + (x * s + y * c) / box.height]
+  }
+  const arc = (2 * Math.PI) / rim.length
+  const cut: Ring = rim.map((r, i) => point(phase + arc * (i + 0.72 * random()), r))
+  // Small flakes can lift just outside the break. Keep the outer wall continuous
+  // there so a tiny pinhole cannot split a climbable ledge in two.
+  const holes: Outline = [[cut]]
+  for (let i = 0; i < 5; i++) {
+    const index = Math.floor((rim.length * (i + random())) / 5)
+    const a = phase + arc * index
+    const r = rim[index] + 0.1 + 0.14 * random()
+    const size = 0.4 + random() * 0.6
+    const flake = [
+      point(a - arc * size, r),
+      point(a + arc * size, r - 0.045 * size),
+      point(a + arc * (random() - 0.5), r + 0.14 * size),
+    ]
+    if (flake.every(([x, y]) => x > 0 && x < 1 && y > 0 && y < 1)) holes.push([flake])
+  }
+  return {
+    remaining: clipping.difference(shape, holes),
+    removed: clipping.intersection(shape, holes),
+  }
 }
 
-// Trace the silhouette, cancelling edges shared by two surviving shards.
-// Insetting each polygon separately leaves a white grid over untouched art.
-export function remainder(cells: Cell[]) {
-  const key = (v: Point) => Math.round(v.x * 1e6) + ',' + Math.round(v.y * 1e6)
-  const edges = new Map<string, { a: Point; b: Point }>()
-  for (const { vertices } of cells) {
-    let a = vertices.at(-1)!
-    for (const b of vertices) {
-      const from = key(a),
-        to = key(b)
-      if (from !== to && !edges.delete(to + '/' + from)) edges.set(from + '/' + to, { a, b })
-      a = b
-    }
-  }
-  const next = new Map<string, Point[]>()
-  for (const { a, b } of edges.values()) {
-    const id = key(a)
-    const out = next.get(id) ?? []
-    out.push(b)
-    next.set(id, out)
-  }
+// Bridge each closed loop back to the same point for CSS even-odd fill.
+export function remainder(shape: Outline) {
   const paths = ['0% 0%']
-  for (const { a } of edges.values()) {
-    if (!next.get(key(a))?.length) continue
-    paths.push(percent(a))
-    let b = a
-    do {
-      const end = next.get(key(b))?.pop()
-      if (!end) break
-      b = end
-      paths.push(percent(b))
-    } while (key(b) !== key(a))
-    paths.push('0% 0%')
-  }
+  for (const polygon of shape)
+    for (const ring of polygon) {
+      for (const [x, y] of ring) paths.push(percent({ x, y }))
+      paths.push('0% 0%')
+    }
   return 'polygon(evenodd,' + paths.join(',') + ')'
 }
 
-// Split each removed cell into a broad chip and two lighter splinters.
-// Keep their texture coordinates anchored to the original image.
-export function splinters(cell: Cell, box: Box, random = Math.random) {
+// Sample only newly detached artwork, even where several slashes cross.
+export function splinters(shape: Outline, box: Box, count: number, random = Math.random) {
   const chips = []
-  const { vertices } = cell
-  const start = Math.floor(random() * vertices.length)
-  for (let i = 0; i < 3; i++) {
-    const wedge = [cell.center]
-    const first = Math.floor((i * vertices.length) / 3)
-    const last = Math.floor(((i + 1) * vertices.length) / 3)
-    for (let j = first; j <= last; j++) wedge.push(vertices[(start + j) % vertices.length])
-    const center = wedge.reduce((mean, v, n) => mix(mean, v, 1 / (n + 1)))
-    const extent = Math.max(
-      ...wedge.map((v) => Math.hypot((v.x - center.x) * box.width, (v.y - center.y) * box.height)),
-    )
-    const radius = Math.min(extent, [10, 5, 2][i] + 4 * random())
-    const size = radius / extent
-    chips.push({ center, radius, vertices: wedge.map((v) => mix(center, v, size)) })
+  let top = Infinity,
+    bottom = -Infinity
+  for (const polygon of shape)
+    for (const [, y] of polygon[0]) {
+      top = Math.min(top, y)
+      bottom = Math.max(bottom, y)
+    }
+  for (let i = 0; i < count; i++) {
+    const y = top + ((bottom - top) * (i + random())) / count
+    const spans = crossings(shape, { x: 0, y }, { x: 1, y: 0 })
+    if (!spans.length) continue
+    const j = 2 * Math.floor((random() * spans.length) / 2)
+    const center = { x: spans[j] + random() * (spans[j + 1] - spans[j]), y }
+    const radius = Math.min([10, 5, 2][i % 3] + random() * 4, box.width / 6, box.height / 6)
+    const angle = random() * Math.PI * 2
+    const offsets = i % 3 ? [0, 2.5, 3.7] : [0, 1.9, 3.1, 3.9]
+    const vertices = offsets.map((offset) => ({
+      x: Math.max(0, Math.min(1, center.x + (Math.cos(angle + offset) * radius) / box.width)),
+      y: Math.max(0, Math.min(1, center.y + (Math.sin(angle + offset) * radius) / box.height)),
+    }))
+    chips.push({ center, radius, vertices })
   }
   return chips
 }

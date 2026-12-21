@@ -66,7 +66,8 @@ export class CharacterRuntime {
   private tabHeld = false
   private menuHeld = false
   private audioPrompt = document.createElement('button')
-  private padRetried = false
+  private padRetryAt = 0
+  private padRetryDelay = 500
   private padActions = new Set<Action>()
   private manual = new Set<Action>()
   world: World = { width: 0, height: 0, platforms: [], ceilings: [] }
@@ -130,16 +131,26 @@ export class CharacterRuntime {
           this.panel.status()
         })
     } else if (!this.sounds.size) this.sounds.enabled = false
-    // A tab switch can suspend audio again.
+    // Capture activation before page handlers can consume it. Touch and pen
+    // interactions can grant autoplay permission on release instead of press.
     const unlock = (e: Event) => {
+      if (document.hidden || !this.sounds.suspended || !this.sounds.volume) return
       if (e.composedPath().includes(this.audioPrompt)) return
-      if (this.sounds.enabled && !(e instanceof KeyboardEvent && e.repeat)) this.sounds.unlock()
+      if (!(e instanceof KeyboardEvent && e.repeat)) this.sounds.unlock()
     }
-    window.addEventListener('keydown', unlock, { signal })
-    window.addEventListener('pointerdown', unlock, { signal })
-    window.addEventListener('click', unlock, { signal })
-    window.addEventListener('focus', unlock, { signal })
-    window.addEventListener('pageshow', unlock, { signal })
+    for (const type of [
+      'keydown',
+      'pointerdown',
+      'pointerup',
+      'touchend',
+      'click',
+      'focus',
+      'pageshow',
+      'gamepadconnected',
+    ]) {
+      window.addEventListener(type, unlock, { signal, capture: true, passive: true })
+    }
+    document.addEventListener('visibilitychange', unlock, { signal })
     const keyboard = (e: KeyboardEvent) => {
       if (this.panel.dialog.open) return
       const key = keys[e.code]
@@ -242,12 +253,26 @@ export class CharacterRuntime {
       this.element.dispatchEvent(new CustomEvent('silk-gamepad', { detail: !!name }))
     }
     const { actions, menu } = readPad(pad)
-    // A polled gamepad may not count as user activation. Retry once per
-    // interruption, then keep a real activation target until audio runs.
-    if (!pad || !this.sounds.suspended) this.padRetried = false
-    else if (!this.padRetried && (actions.size || menu)) {
-      this.padRetried = true
-      this.sounds.unlock()
+    // Stick movement and buttons can recover interrupted audio. Browsers
+    // may still require a click, so back off while an input stays held.
+    if (!pad || !this.sounds.suspended || !this.sounds.volume) {
+      this.padRetryAt = 0
+      this.padRetryDelay = 500
+    } else if (
+      actions.size ||
+      menu ||
+      pad.axes.some((v) => Math.abs(v) > 0.35) ||
+      pad.buttons.some((b) => b.pressed)
+    ) {
+      const now = performance.now()
+      const pressed =
+        (menu && !this.menuHeld) ||
+        (!this.paused && [...actions].some((a) => !this.padActions.has(a)))
+      if (now >= this.padRetryAt || pressed) {
+        this.sounds.unlock()
+        this.padRetryAt = now + this.padRetryDelay
+        this.padRetryDelay = Math.min(8000, this.padRetryDelay * 2)
+      }
     }
     if (menu && !this.menuHeld) this.panel.toggle()
     this.menuHeld = menu
@@ -506,6 +531,7 @@ export class CharacterRuntime {
     while (this.elapsed >= step) {
       this.paint.particles.update(step)
       const previousLetters = m.lettersHit
+      this.world.viewTop = scrollY / this.scale
       m.tick(this.world, this.emitStrike)
       // Later contacts can add to a swing without repeating the action or camera shake.
       if (previousLetters > 0 && m.lettersHit > previousLetters) this.sounds.action('letter', m)

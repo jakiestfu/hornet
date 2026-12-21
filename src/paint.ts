@@ -1,6 +1,14 @@
-import { Controller, apexHold, fastBind, hunter, throwAt } from './controller'
+import {
+  Controller,
+  apexHold,
+  soarReach,
+  fastBind,
+  hunter,
+  throwAt,
+  soarBodyFps,
+} from './controller'
 import { BindParticles } from './bind-particles'
-import { ReboundPicker } from './rebound'
+import { ReboundPicker, reboundClips, reboundPlaying } from './rebound'
 import { clips } from './clips'
 import { soarBodyFrame, soarThreadFrame } from './soar'
 import texture from '../assets/hornet.webp'
@@ -73,12 +81,16 @@ export class Painter {
   readonly particles = new BindParticles()
   silkFilter = 'none'
   private rebounds = new ReboundPicker()
-  private twirl = false
+  private rebound: ReturnType<ReboundPicker['next']> = 'DownSpikeBounce 1'
   private last = ''
   private changed = 0
   private transition: Clip | null = null
   private drawAction(c: Ctx, m: Controller, t: number) {
-    const pose = m.pose
+    const action = m.pose
+    const pose =
+      (action === 'jump' || action === 'fall') && reboundPlaying(this.rebound, m.bounceAge)
+        ? 'bounce'
+        : action
     if (this.last !== pose) {
       this.transition =
         pose !== 'idle'
@@ -90,7 +102,7 @@ export class Painter {
               : null
       if (pose === 'run' && this.last === 'attack' && !m.attackDir.y && !m.wallStrike)
         this.transition = 'slashRun'
-      if (pose === 'bounce') this.twirl = this.rebounds.next() === 'Recoil Twirl'
+      if (pose === 'bounce') this.rebound = this.rebounds.next()
       this.last = pose
       this.changed = t
     }
@@ -115,7 +127,7 @@ export class Painter {
         else play('run', 15, 0, this.transition === 'slashRun' ? age - 0.21 : age)
         break
       case 'sprint':
-        play('sprint', 16 * m.sprintRate, 1)
+        play('sprint', m.sprintFps, 1)
         break
       case 'taunt':
         play('taunt', 24, undefined, 23 / 24 - m.tauntTime)
@@ -142,10 +154,21 @@ export class Painter {
         play('airborne', 18)
         break
       case 'fall':
-        if (m.holdingApex) sprite(c, clips.soarLoop.at(-1)!)
-        else if (m.soarFallAge < apexHold + 7 / 18)
+        if (m.holdingApex) {
+          const id = frame('soarRoof', m.soarFallAge, clips.soarRoof.length / apexHold)
+          // Crown offsets measured from the first opaque row of each supplied frame.
+          const reach: Record<number, number> = {
+            413: 79.25,
+            379: 84,
+            415: 87,
+            395: 87.25,
+            403: 84.75,
+          }
+          c.translate(0, 2 * (reach[id] - soarReach))
+          sprite(c, id)
+        } else if (m.soarFallAge < apexHold + clips.soarFall.length / 18)
           play('soarFall', 18, undefined, m.soarFallAge - apexHold)
-        else if (m.airSprinting) play('sprintAir', 17, 4)
+        else if (m.airSprinting) play('sprintAir', 17, 4, m.sprintAirAge)
         else play('airborne', 15, 12, age + 7 / 15)
         break
       case 'double':
@@ -154,18 +177,11 @@ export class Painter {
       case 'glide':
         play('glide', 18, 5)
         break
-      case 'bounce':
-        // Only Recoil Twirl is identified by name in the Knight TSVs.
-        // Use the exported airborne recovery for the two unmapped clips.
-        if (this.twirl)
-          play(
-            'recoilTwirl',
-            clips.recoilTwirl.length / hunter.airRecovery,
-            undefined,
-            m.recoveryAge,
-          )
-        else play('downRecovery', 15, undefined, m.recoveryAge)
+      case 'bounce': {
+        const { clip, fps } = reboundClips[this.rebound]
+        play(clip, fps, undefined, m.bounceAge)
         break
+      }
       case 'diveEnd':
         play('downRecovery', 15, undefined, m.recoveryAge)
         break
@@ -194,8 +210,7 @@ export class Painter {
         const cast = m.cast
         if (cast?.kind !== 'soar') break
         sprite(c, soarBodyFrame(cast))
-        if (cast.age < throwAt)
-          play('soarCharge', clips.soarCharge.length / throwAt, undefined, cast.age)
+        if (cast.age < throwAt) play('soarCharge', soarBodyFps, undefined, cast.age)
         break
       }
       case 'clawline':
@@ -210,7 +225,7 @@ export class Painter {
           if (a + 1e-8 < hunter.antic) sprite(c, clips.down[Math.min(2, Math.floor(a / 0.023333))])
           else {
             sprite(c, clips.down[3 + m.diveFrame])
-            play('downFx', 30, undefined, Math.max(0, a - hunter.antic))
+            play('downFx', 1 / 0.03, undefined, Math.max(0, a - hunter.antic))
           }
         } else if (m.attackDir.y === -1) {
           sprite(c, clips.up[m.slashFrame])
@@ -263,8 +278,9 @@ export class Painter {
       const threadHeight = length - needleHeight
       c.save()
       c.translate(m.x, y)
-      if (threadHeight > 0) {
-        const [sx, sy, w, h] = data[soarThreadFrame(cast)]
+      const thread = soarThreadFrame(cast)
+      if (thread && threadHeight > 0) {
+        const [sx, sy, w, h] = data[thread]
         c.save()
         c.filter = this.silkFilter
         c.drawImage(sheet, sx, sy, w, h, -w * 0.25, needleHeight - 11, w * 0.5, threadHeight + 14)

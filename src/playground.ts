@@ -2,13 +2,15 @@ import { imageRect, pageTerrain } from './terrain'
 import { detachBackground } from './background'
 import {
   advance,
-  cellContact,
+  durability,
+  imageContact,
+  intact,
   fracture,
   percent,
   pixel,
   remainder,
   splinters,
-  type Cell,
+  type Outline,
   type Debris,
 } from './fracture'
 import type { CharacterRuntime } from './runtime'
@@ -44,8 +46,9 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
       visibility: string
       platform: string | null
       clip: string
-      cells: Cell[]
-      batch: number
+      shape: Outline
+      health: number
+      damage: number
       background?: ReturnType<typeof detachBackground>
     }
   >()
@@ -105,7 +108,7 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
       if (!root.contains(el) && !el.closest(exclude)) sections.push(el)
     }
   }
-  const layout = pageTerrain(inline, sections, (img) => imageState.get(img)?.cells)
+  const layout = pageTerrain(inline, sections, (img) => imageState.get(img)?.shape)
   game.pageLayouts.add(layout)
   const loaded = () => game.refresh()
   root.addEventListener('load', loaded, true)
@@ -223,20 +226,18 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
     if (!(img instanceof HTMLImageElement)) state.background ??= detachBackground(img)
     const layer = state.background?.layer ?? img
     const css = getComputedStyle(img)
-    const distance = (cell: Cell) => {
-      const p = pixel(cell.center, rect)
-      // Cut slightly farther along the swing than across it.
-      const dx = p.x - contact.x,
-        dy = p.y - contact.y
-      return Math.hypot(dx, dy, (dx * hit.dy - dy * hit.dx) * 1.25)
-    }
-    state.cells.sort((a, b) => distance(a) - distance(b))
     const scale = game.scale
-    // The first cut is narrow. Later blows loosen more of a large image.
-    const removed = state.cells.splice(0, state.batch)
-    if (state.cells.length > 64) state.batch = Math.min(16, state.batch + 1)
-    const fragments = removed.flatMap((cell) => splinters(cell, rect))
-    const finishing = !state.cells.length
+    const angle = Math.atan2(hit.dy, hit.dx)
+    const damage = Math.min(state.health, state.damage)
+    state.health -= damage
+    if (state.health > 64) state.damage = Math.min(16, state.damage + 1)
+    const { remaining, removed } =
+      state.health > 0
+        ? fracture(state.shape, rect, contact, angle, scale)
+        : { remaining: [], removed: state.shape }
+    state.shape = remaining
+    const finishing = !remaining.length
+    const fragments = splinters(removed, rect, damage * 3)
     for (const cell of fragments) {
       const piece = state.background ? document.createElement('span') : new Image()
       if (piece instanceof HTMLImageElement && img instanceof HTMLImageElement)
@@ -285,7 +286,7 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
       last = performance.now()
       frame = requestAnimationFrame(tumble)
     }
-    if (state.cells.length) layer.style.clipPath = remainder(state.cells)
+    if (state.shape.length) layer.style.clipPath = remainder(state.shape)
     else {
       layer.style.visibility = 'hidden'
       if (!state.background) {
@@ -315,7 +316,7 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
     }
     const targets = new Map<HTMLElement, { rect: DOMRect; point: Point }>()
     for (const img of images) {
-      if (broken.has(img) || struck.has(img) || imageState.get(img)?.cells.length === 0) continue
+      if (broken.has(img) || struck.has(img) || imageState.get(img)?.shape.length === 0) continue
       if (img instanceof HTMLImageElement && !img.naturalWidth) continue
       const rect = img.getBoundingClientRect()
       if (!rect.height || !overlaps(rect, hit) || getComputedStyle(img).visibility !== 'visible')
@@ -328,20 +329,15 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
       const entry = hit.from && hit.contact(visible)
       const sweep = entry ? { ...hit, from: entry } : hit
       if (!imageState.has(img)) {
-        const cells = fracture(rect.width, rect.height)
         imageState.set(img, {
           visibility: img.style.visibility,
           platform: img.getAttribute('data-silk-platform'),
           clip: img.style.clipPath,
-          cells,
-          batch: Math.max(4, Math.min(10, Math.ceil(cells.length / 16))),
+          shape: intact,
+          ...durability(rect),
         })
       }
-      let point: Point | null = null
-      for (const cell of imageState.get(img)!.cells) {
-        const p = cellContact(cell, rect, sweep)
-        if (p && (!point || distance(p) < distance(point))) point = p
-      }
+      const point = imageContact(imageState.get(img)!.shape, rect, sweep)
       if (point) targets.set(img, { rect, point })
     }
     const tiles = new Set(hits.keys())

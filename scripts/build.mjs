@@ -1,7 +1,7 @@
 import { build } from 'esbuild'
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { zipSync, strToU8 } from 'fflate'
-import { soundName } from '../src/audio.ts'
+import { soundName } from '../src/sounds.ts'
 
 const forNpm = process.argv.includes('--npm')
 const packer = forNpm ? await import('./package-assets.mjs') : null
@@ -35,7 +35,7 @@ const options = {
   format: 'iife',
   banner: {
     js:
-      '/*! hornet.ts and fflate | Code only | ' +
+      '/*! hornet.ts, fflate, polygon-clipping and splaytree | Code only | ' +
       (await readFile('LICENSE', 'utf8')).trim() +
       ' */',
   },

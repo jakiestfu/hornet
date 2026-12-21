@@ -1,5 +1,5 @@
 import type { Surface, ImageWall } from './controller'
-import type { Cell } from './fracture'
+import { crossings, type Outline } from './fracture.ts'
 
 type Box = Required<Pick<Surface, 'top' | 'bottom' | 'left' | 'right'>>
 export type Measure = (
@@ -53,48 +53,29 @@ export function imageRect(image: HTMLImageElement, rect = image.getBoundingClien
   return new DOMRect(left, top, Math.max(0, right - left), Math.max(0, bottom - top))
 }
 
-// Cut each exposed edge against the surviving convex pieces. Internal seams
-// are merged, so they can't accidentally catch Clawline or a wall jump.
-export function imageEdges(box: Box, visible: Box, cells?: Cell[]) {
+// Sample just inside the crop so a cut can split a wall or ledge into multiple spans.
+export function imageEdges(box: Box, visible: Box, shape?: Outline) {
   const platforms: Surface[] = [],
     walls: ImageWall[] = []
   for (const edge of ['top', 'bottom', 'left', 'right'] as const) {
     const horizontal = edge === 'top' || edge === 'bottom'
     const start = horizontal ? visible.left : visible.top
     const end = horizontal ? visible.right : visible.bottom
-    const axis = horizontal ? 'y' : 'x',
-      along = horizontal ? 'x' : 'y'
     const origin = horizontal ? box.left : box.top
     const size = horizontal ? box.right - box.left : box.bottom - box.top
     const level = horizontal
       ? (visible[edge] - box.top) / (box.bottom - box.top)
       : (visible[edge] - box.left) / (box.right - box.left)
-    const spans: number[][] = []
-    if (!cells) spans.push([start, end])
-    else
-      for (const cell of cells) {
-        let lo = Infinity,
-          hi = -Infinity
-        let a = cell.vertices.at(-1)!
-        for (const b of cell.vertices) {
-          const da = a[axis] - level,
-            db = b[axis] - level
-          if (Math.abs(da) < 1e-7 || da * db < 0) {
-            const t = Math.abs(da) < 1e-7 ? 0 : da / (da - db)
-            const x = origin + size * (a[along] + t * (b[along] - a[along]))
-            lo = Math.min(lo, x)
-            hi = Math.max(hi, x)
-          }
-          a = b
-        }
-        if (hi > start && lo < end && hi > lo) spans.push([Math.max(start, lo), Math.min(end, hi)])
-      }
-    spans.sort((a, b) => a[0] - b[0])
-    for (let i = 0; i < spans.length; i++) {
-      const left = spans[i][0]
-      let right = spans[i][1]
-      while (i + 1 < spans.length && spans[i + 1][0] <= right + 0.01)
-        right = Math.max(right, spans[++i][1])
+    const inset = level + (edge === 'top' || edge === 'left' ? 1 : -1) * 1e-9
+    const spans = !shape
+      ? [0, 1]
+      : horizontal
+        ? crossings(shape, { x: 0, y: inset }, { x: 1, y: 0 })
+        : crossings(shape, { x: inset, y: 0 }, { x: 0, y: 1 })
+    for (let i = 0; i < spans.length; i += 2) {
+      const left = Math.max(start, origin + size * spans[i])
+      const right = Math.min(end, origin + size * spans[i + 1])
+      if (right - left < 0.01) continue
       if (horizontal) platforms.push({ left, right, top: visible[edge], imageEdge: edge })
       else
         walls.push({ x: visible[edge], top: left, bottom: right, side: edge === 'left' ? 1 : -1 })
@@ -120,7 +101,7 @@ function fixedLayer(el: Element) {
 export function pageTerrain(
   images: HTMLImageElement[],
   sections: HTMLElement[],
-  shards: (el: HTMLElement) => Cell[] | undefined,
+  outline: (el: HTMLElement) => Outline | undefined,
 ): Measure {
   return (bounds, add, observe, scale, walls) => {
     for (const image of images) {
@@ -146,7 +127,7 @@ export function pageTerrain(
         top: r.top + (crop.top - raw.top) / scale,
         bottom: r.bottom + (crop.bottom - raw.bottom) / scale,
       }
-      const edges = imageEdges(r, visible, shards(image))
+      const edges = imageEdges(r, visible, outline(image))
       for (const platform of edges.platforms) add(image, platform)
       walls.push(...edges.walls)
     }

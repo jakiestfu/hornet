@@ -38,6 +38,7 @@ test('every shipped recording is selected by a playback path', async (t) => {
       alt: !!(i % 2),
       wallJumpAge: i % 2,
       lettersHit: 3,
+      cast: { kind: 'soar', distant: i % 2 === 0 },
     }
     for (const event of [
       'attack',
@@ -53,13 +54,16 @@ test('every shipped recording is selected by a playback path', async (t) => {
       'land',
       'hardLand',
       'soar',
+      'soarThrow',
       'soarHit',
+      'soarLaunch',
+      'soarApex',
     ]) {
       bank.voiceTime = 0
       bank.action(event, actor)
     }
     for (const pose of ['walk', 'run', 'climb', 'slide', 'glide', 'sprint'])
-      bank.movement({ pose, silkspeedActive: true, sprintRate: 1.34 }, 0.02)
+      bank.movement({ pose, silkspeedActive: true, sprintFps: 20 }, 0.02)
   }
   assert.deepEqual([...unheard], [])
 })
@@ -87,6 +91,12 @@ test('sound ZIP import handles nested paths and filters unused recordings', () =
     'Hornet/Voices/t1.wav',
     'Hornet/Sounds/hornet_wall_scramble_2.wav',
   ])
+})
+test('archive names with spaces map to the existing bank and skip vibration tracks', () => {
+  assert.equal(soundName('Sounds of Pharloom/hornet sword 1.wav'), 'hornet_sword_1.wav')
+  assert.equal(soundName('hornet land hard new.wav'), 'hornet_land_hard_new.wav')
+  assert.equal(soundName('hornet_land_hard new.wav'), 'hornet_land_hard_new.wav')
+  assert.equal(soundName('hornet sword 1 vibration.wav'), null)
 })
 test('stick dead zone, D-pad, R3 and Menu map independently', () => {
   const buttons = Array.from({ length: 16 }, (_, i) => ({ pressed: [0, 9, 11, 13].includes(i) }))
@@ -151,7 +161,7 @@ test('anklet burst and overlays stay well below the ordinary footstep', () => {
   for (const name of ['hornet_silk_sprint_overlay_1', 'step_sprint']) bank.buffers.set(name, {})
   const played = new Map()
   bank.play = (key, gain = 1) => played.set(key, gain)
-  bank.movement({ pose: 'sprint', silkspeedActive: true, sprintRate: 1.34 }, 0.02)
+  bank.movement({ pose: 'sprint', silkspeedActive: true, sprintFps: 20 }, 0.02)
   assert.equal(played.get('step_sprint'), 1)
   assert.equal(played.get('hornet_silk_sprint_start_burst'), 0.06)
   assert.equal(played.get('hornet_silk_sprint_overlay_1'), 0.095)

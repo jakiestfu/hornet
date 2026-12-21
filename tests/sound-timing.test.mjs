@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { AudioBank } from '../src/audio.ts'
+import { cue, voices } from '../src/sounds.ts'
+import { Controller } from '../src/controller.ts'
+
+// Record Web Audio's scheduled starts with a complete virtual bank. No WAV
+// data is needed to test optional recordings or the controller clock.
+function timeline(t) {
+  t.mock.method(Math, 'random', () => 0)
+  const bank = new AudioBank()
+  const played = []
+  const ctx = {
+    state: 'running',
+    currentTime: 0,
+    createGain: () => ({ gain: {}, connect() {} }),
+    createBufferSource: () => ({
+      playbackRate: {},
+      connect: (g) => g,
+      disconnect() {
+        this.disconnected = true
+      },
+      start(at) {
+        this.at = at
+        played.push(this)
+      },
+      stop() {
+        this.stopped = true
+      },
+    }),
+  }
+  bank.context = ctx
+  for (const key of [...Object.values(cue), ...Object.values(voices).flat()])
+    bank.buffers.set(key, key)
+  const m = Object.assign(new Controller(), { x: 500, y: 700, grounded: true, entering: false })
+  const action = (e) => bank.action(e, m)
+  function tick(w) {
+    m.tick(w)
+    for (const e of m.events.splice(0)) action(e)
+    ctx.currentTime += 1 / 120
+  }
+  const sounds = (key) => played.filter((s) => s.buffer === key)
+  const time = (key) => sounds(key)[0]?.at
+  return { m, bank, action, tick, sounds, time }
+}
+
+test('Soar stops the throw at impact and uses distinct preparation, launch, flight and roof cues', (t) => {
+  const { m, tick, sounds, time } = timeline(t)
+  m.input('down', true)
+  m.input('clawline', true)
+  for (let i = 0; i < 320 && !sounds(cue.hardLand)[1]; i++)
+    tick({ width: 1000, height: 700, viewTop: 250, platforms: [] })
+  assert.equal(time(cue.soarStart), 0)
+  assert.equal(time(cue.soarCharge), 0)
+  assert.ok(Math.abs(time(cue.soarThrow) - 0.45) < 1e-6)
+  assert.equal(time(voices.heavy[0]), time(cue.soarThrow))
+  assert.ok(sounds(cue.soarThrow)[0].stopped)
+  assert.equal(time(cue.soarHit), undefined)
+  assert.equal(time(cue.soarAntic), time(cue.soarDistant) + 0.5)
+  assert.ok(Math.abs(time(cue.soarLaunch) - time(cue.soarAntic) - 5 / 24) < 1 / 120)
+  assert.equal(time(cue.soarLaunch), time(cue.soarFlight))
+  assert.equal(time(cue.hardLand), time(cue.soarLaunch))
+  assert.ok(sounds(cue.soarFlight)[0].stopped)
+  assert.ok(sounds(cue.hardLand)[1].at > time(cue.soarFlight))
+})
+
+test('the individual Bind sounds start on entry and burst on the fast heal tick', (t) => {
+  const { m, tick, time, sounds } = timeline(t)
+  m.input('bind', true)
+  const w = { width: 1000, height: 700, platforms: [] }
+  tick(w)
+  for (const key of [cue.bindStart, cue.bindCloak, cue.bindLoop, voices.bind[0]])
+    assert.equal(time(key), 0)
+  assert.ok(sounds(cue.bindLoop)[0].loop)
+  for (let i = 0; i < 90; i++) tick(w)
+  assert.ok(Math.abs(time(cue.bindBurst) - 0.72) < 1 / 120)
+  assert.ok(sounds(cue.bindLoop)[0].disconnected)
+  assert.equal(time(cue.bind), undefined)
+})
+
+test('taunt accents, wall contact, movement and landing use the dedicated clips', (t) => {
+  const { m, bank, action, time, sounds } = timeline(t)
+  action('taunt')
+  for (const key of [cue.taunt, cue.tauntSilk, voices.taunt[0]]) assert.equal(time(key), 0)
+  assert.equal(time(cue.tauntSword), 9 / 24)
+  assert.equal(time(voices.cloak[0]), 11 / 24)
+  action('needleHit')
+  assert.deepEqual(
+    sounds(cue.clawlineHit).map((s) => s.playbackRate.value),
+    [0.75, 0.9],
+  )
+  action('jump')
+  action('dash')
+  action('hardLand')
+  for (const key of [cue.jump, cue.dash, cue.hardLand]) assert.equal(time(key), 0)
+  bank.movement({ ...m, pose: 'run' }, 1 / 120)
+  assert.equal(time(voices.hard[0]), 0)
+  assert.equal(sounds(voices.cloak[1])[0].at, 0)
+})

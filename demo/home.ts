@@ -51,10 +51,19 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy]')
     }
   }
 }
+const touch = get('touch')
+const toggleTouch = get<HTMLButtonElement>('toggle-touch')
+toggleTouch.onclick = () => {
+  touch.hidden = !touch.hidden
+  toggleTouch.textContent = touch.hidden ? 'Show touch controls' : 'Hide touch controls'
+  controls.close()
+}
 function showBindings(pad: boolean) {
-  get('keyboard-keys').hidden = pad
-  get('pad-keys').hidden = !pad
-  get('touch').hidden = pad
+  toggleTouch.hidden = pad || !navigator.maxTouchPoints
+  if (pad) {
+    touch.hidden = true
+    toggleTouch.textContent = 'Show touch controls'
+  }
   get('device-name').textContent = pad ? 'Gamepad' : 'Keyboard'
   get('reset').title = pad ? 'Reset page' : 'Reset page (R)'
   get('slash-key').textContent = pad ? 'X or Square' : 'J'
@@ -111,10 +120,6 @@ bookmark.onclick = (event) => {
 function reset() {
   game.restore()
   game.reset()
-  if (hint.hidden) {
-    hint.hidden = false
-    watchEntrance()
-  }
   get('reset').blur()
 }
 get('reset').onclick = reset
@@ -140,11 +145,3 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-action]
   button.onlostpointercapture = () => game.input(action, false)
   button.oncontextmenu = (e) => e.preventDefault()
 }
-
-// Retire the landing hint on first input, including touch and gamepad movement.
-const hint = document.querySelector<HTMLElement>('.hint')!
-function watchEntrance() {
-  if (game.player.held.size || game.player.vx || game.player.attackTime) hint.hidden = true
-  else requestAnimationFrame(watchEntrance)
-}
-watchEntrance()

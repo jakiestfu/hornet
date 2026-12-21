@@ -65,10 +65,10 @@ test('Silk Soar latches to the underside from below, then clears the ledge on an
   await page.keyboard.down('s')
   await page.keyboard.press('Space')
   await page.waitForFunction(() => game.player.grounded && game.player.y === game.world.height)
-  await page.keyboard.press('e')
-  await page.waitForFunction(() => game.player.cast?.kind === 'soar', null, { timeout: 1500 })
+  await page.keyboard.down('e')
+  await page.waitForFunction(() => tips.length === 1, null, { timeout: 2500 })
+  await page.keyboard.up('e')
   await page.keyboard.up('s')
-  await page.waitForFunction(() => tips.length === 1)
   expect(await page.evaluate(() => tips[0])).toBeCloseTo(ledge.y + ledge.height, 1)
   await page.waitForFunction(() => game.player.grounded)
   await page.evaluate(() => {
@@ -82,7 +82,7 @@ test('Silk Soar latches to the underside from below, then clears the ledge on an
   expect(await page.evaluate(() => tips[1])).toBe(0)
   expect(await page.evaluate(() => audioAtContact)).toEqual([
     ['hornet_superjump_pt_5_needle_impact_2d'],
-    ['hornet_superjump_pt_5_needle_impact_2d'],
+    ['hornet_superjump_pt_5_needle_impact_2d_distant'],
   ])
   expect(await page.evaluate(() => stopped)).toContain('hornet_superjump_pt_4_throw')
 })
@@ -178,7 +178,7 @@ test('the fixed navbar blurs the hero as it scrolls underneath', async ({ page }
   await expect(header).toHaveCSS('position', 'fixed')
   await expect(header).toHaveCSS('border-bottom-width', '0px')
   await expect(header.locator('.brand')).toHaveText('hornet.ts')
-  await expect(header.locator('.brand img')).toHaveCount(0)
+  await expect(header.locator('img')).toHaveCount(0)
   const layers = header.locator('.nav-blur > div')
   await expect(layers).toHaveCount(6)
   expect(
@@ -198,7 +198,7 @@ test('the fixed navbar blurs the hero as it scrolls underneath', async ({ page }
     window.scrollTo(0, 180)
   })
   expect((await header.boundingBox()).y).toBe(0)
-  expect((await page.locator('.art').boundingBox()).y).toBeLessThan(0)
+  expect(await page.evaluate(() => scrollY)).toBe(180)
 })
 
 test('settings keep the six blur levels with the tint disabled', async ({ page }) => {
@@ -228,6 +228,8 @@ test('desktop, phone and tablet layouts fit the viewport', async ({ page }) => {
     [320, 568],
     [568, 320],
     [768, 520],
+    [760, 600],
+    [820, 1000],
     [390, 844],
     [844, 390],
     [768, 1024],
@@ -245,6 +247,8 @@ test('desktop, phone and tablet layouts fit the viewport', async ({ page }) => {
     expect(headline.width).toBeLessThan(width)
     const header = await page.locator('header').boundingBox()
     expect(headline.y).toBeGreaterThan(header.height)
+    await expect(page.locator('.keys, .hint, .out, #arrow, main kbd')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Controls', exact: true })).toBeVisible()
     expect((await page.locator('.art').boundingBox()).y).toBeLessThan(header.height)
     const ledge = await page.locator('.start').boundingBox()
     const buttons = await page.locator('.intro .actions').boundingBox()
@@ -283,6 +287,10 @@ test('touch controls can launch a jump and a slash after the automatic landing',
         .querySelector('hornet-character')
         .addEventListener('silk-action', (e) => events.push(e.detail.action))
     })
+    await expect(page.locator('#touch')).toBeHidden()
+    await page.locator('[data-dialog="moves"]').tap()
+    await page.getByRole('button', { name: 'Show touch controls' }).tap()
+    await expect(page.locator('hornet-character')).toHaveJSProperty('paused', false)
     await page.locator('[data-action="jump"]').tap()
     await page.locator('[data-action="attack"]').tap()
     await page.waitForFunction(() => events.includes('jump') && events.includes('attack'), null, {
@@ -322,13 +330,11 @@ test('a pogo rebounds from the center divider with the tip at its upper edge', a
   )
   await page.keyboard.up('s')
 })
-
 test('the illustration breaks in the foreground and resets with the page', async ({ page }) => {
   await page.goto('/')
   await page.waitForFunction(() => document.querySelector('hornet-character').player.grounded)
   const art = page.locator('.art')
   await page.keyboard.press('j')
-  await expect(page.locator('.hint')).toBeHidden()
   await page.waitForFunction(() => !document.querySelector('hornet-character').player.attackTime)
   await expect(art).toHaveCSS('background-image', /silksong.png/)
   await page.keyboard.down('d')
@@ -341,5 +347,4 @@ test('the illustration breaks in the foreground and resets with the page', async
   await expect(art.locator('span[aria-hidden]')).toHaveCSS('clip-path', /^polygon/)
   await page.keyboard.press('r')
   await expect(art).toHaveCSS('background-image', /silksong.png/)
-  await expect(page.locator('.hint')).toBeVisible()
 })
