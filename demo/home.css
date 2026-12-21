@@ -273,13 +273,13 @@ main {
 h1 {
   margin: 0.16em 0 0.21em -0.035em;
   font:
-    normal min(6.7vw, 11.6dvh, 99px) / 1.02 Georgia,
+    normal min(5.6vw, 10dvh, 81px) / 1.02 Georgia,
     'Times New Roman',
     serif;
   letter-spacing: -0.035em;
 }
 h1 em {
-  font-size: 1.16em;
+  font-size: 1.34em;
   letter-spacing: -0.028em;
 }
 .intro p {
@@ -481,7 +481,7 @@ footer span {
     text-shadow: 0 2px 10px #170506;
   }
   h1 {
-    font-size: min(14.2vw, 8dvh);
+    font-size: min(12.2vw, 8dvh);
     line-height: 1;
   }
   .intro p {
@@ -539,7 +539,7 @@ footer span {
     display: none;
   }
   h1 {
-    font-size: min(14vw, 7.1dvh);
+    font-size: min(12.2vw, 7.1dvh);
   }
   .intro {
     margin-bottom: 95px;
@@ -594,7 +594,7 @@ footer span {
     display: none;
   }
   h1 {
-    font-size: min(7vw, 10.5dvh);
+    font-size: min(5.9vw, 10.5dvh);
     margin-top: 0;
   }
   .intro p {
@@ -634,7 +634,7 @@ footer span {
 }
 @media (max-height: 365px) and (min-aspect-ratio: 4/3) {
   h1 {
-    font-size: 3.7vw;
+    font-size: 3.3vw;
     white-space: nowrap;
   }
   h1 br {

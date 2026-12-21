@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import sharp from 'sharp'
-import { clips } from '../src/clips.ts'
+import { clips } from '../src/animation/clips.ts'
 import { fastBind, fixed } from '../src/controller.ts'
 import frames from '../assets/frames.json' with { type: 'json' }
 

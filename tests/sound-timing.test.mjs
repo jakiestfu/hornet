@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { AudioBank } from '../src/audio.ts'
-import { cue, voices } from '../src/sounds.ts'
+import { AudioBank } from '../src/audio/bank.ts'
+import { cue, voices } from '../src/audio/sounds.ts'
 import { Controller } from '../src/controller.ts'
 
 // Record Web Audio's scheduled starts with a complete virtual bank. No WAV
@@ -118,4 +118,20 @@ test('cancelling Silk Soar cuts off preparation and never starts a throw or impa
   assert.ok(sounds(cue.soarCharge)[0].stopped)
   for (const key of [cue.soarThrow, cue.soarHit, cue.soarDistant, cue.soarFlight])
     assert.equal(time(key), undefined)
+})
+
+test('stopping playback silences scheduled accents and loops and permits a fresh glide', (t) => {
+  const { bank, action, sounds } = timeline(t)
+  action('taunt')
+  bank.movement({ pose: 'glide' }, 1 / 120)
+  const delayed = sounds(cue.tauntSword)[0]
+  const glide = sounds(cue.glide)[0]
+  assert.ok(delayed.at > 0)
+  assert.ok(glide.loop)
+  bank.stop()
+  assert.ok(delayed.stopped && delayed.disconnected)
+  assert.ok(glide.stopped && glide.disconnected && !glide.loop)
+  bank.movement({ pose: 'glide' }, 1 / 120)
+  assert.equal(sounds(cue.glide).length, 2)
+  assert.ok(sounds(cue.glide)[1].loop)
 })

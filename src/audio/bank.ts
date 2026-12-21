@@ -1,7 +1,6 @@
-import { basename, cue, voices, steps, soundName, firstBatch } from './sounds.ts'
-import { unzipSync } from 'fflate'
-import type { Controller, Effect } from './controller.ts'
-export { soundName } from './sounds.ts'
+import { cue, voices, steps } from './sounds.ts'
+import { Playback } from './playback.ts'
+import type { Controller, Effect } from '../controller.ts'
 
 export const tinkPitch = [0.85, 1.15] as const
 // The first glyph rings on its own. Each extra glyph adds one step up to a full hit.
@@ -12,30 +11,13 @@ export function letterSmashGain(count: number) {
 }
 // Stagger the accents and cap their number so dense lines don't stack dozens of voices.
 const tinkGains = [0.42, 0.21, 0.12]
-export function readArchive(bytes: Uint8Array) {
-  let total = 0
-  return unzipSync(bytes, {
-    filter: (entry) => {
-      if (!soundName(entry.name) || entry.originalSize > 12 * 1024 * 1024) return false
-      total += entry.originalSize
-      if (total > 150 * 1024 * 1024) throw Error('Audio selection too large')
-      return true
-    },
-  })
-}
-// The names and trigger times come from the Hunter action export.
-// Local recordings are decoded in memory for this page session.
-export class AudioBank {
-  enabled = true
-  volume = 0.65
+
+// Map controller events and locomotion to the Hunter cues.
+export class AudioBank extends Playback {
   private soarCues: (AudioBufferSourceNode | undefined)[] = []
   private glide?: AudioBufferSourceNode
   private bindLoop?: AudioBufferSourceNode
-  private context?: AudioContext
-  private unlocking?: Promise<void>
-  private buffers = new Map<string, AudioBuffer>()
   private previous = new Map<string, string>()
-  private active = new Set<AudioBufferSourceNode>()
   private lastPose = ''
   private silkRunning = false
   private stepTime = 0
@@ -44,134 +26,19 @@ export class AudioBank {
   private damageLevel?: AudioParam
   private tinks = 0
   private firstTinkAt = 0
-  get size() {
-    return this.buffers.size
-  }
-  get suspended() {
-    return this.enabled && !!this.context && this.context.state !== 'running'
-  }
-  unlock() {
-    const ctx = (this.context ??= new AudioContext())
-    if (ctx.state === 'running') return
-    // A blocked resume() can stay pending indefinitely. Never let it block
-    // the next gesture or accumulate sounds to burst out after a tab switch.
-    const pending = new Promise<void>((resolve) => {
-      const timeout = setTimeout(resolve, 200)
-      const done = () => {
-        clearTimeout(timeout)
-        resolve()
-      }
-      ctx.resume().then(done, done)
-    })
-    this.unlocking = pending
-    void pending.then(() => {
-      if (this.unlocking === pending) this.unlocking = undefined
-    })
-  }
+
   private stopSoar() {
-    for (const source of this.soarCues) {
-      // Removing a pending source from active also cancels its unlock callback.
-      if (!source || !this.active.delete(source)) continue
-      source.disconnect()
-      try {
-        source.stop()
-      } catch (error) {
-        // Web Audio rejects stop() before start() when resume is still pending.
-        if (!(error instanceof DOMException && error.name === 'InvalidStateError')) throw error
-      }
-    }
+    for (const source of this.soarCues) this.stopSource(source)
     this.soarCues = []
   }
-  stop() {
-    this.stopSoar()
-    this.stopBindLoop()
-    for (const s of this.active) s.disconnect()
-    if (this.glide) this.glide.loop = false
-    this.active.clear()
-    this.glide = undefined
-  }
-  dispose() {
-    this.stop()
-    void this.context?.close()
-    this.context = undefined
-    this.buffers.clear()
+  override stop() {
+    super.stop()
+    this.soarCues = []
+    this.glide = this.bindLoop = undefined
   }
   private stopBindLoop() {
-    const loop = this.bindLoop
-    if (!loop) return
-    loop.loop = false
-    loop.disconnect()
-    this.active.delete(loop)
+    this.stopSource(this.bindLoop)
     this.bindLoop = undefined
-  }
-  async add(files: FileList | File[]) {
-    const context = (this.context ??= new AudioContext())
-    let decoded = 0
-    const decode = async (name: string, bytes: ArrayBuffer) => {
-      const source = soundName(name)
-      if (!source) return
-      const k = basename(source)
-      try {
-        const buffer = await context.decodeAudioData(bytes)
-        if (this.context !== context) return
-        this.buffers.set(k, buffer)
-        decoded++
-      } catch {
-        console.warn('Unsupported sound', name)
-      }
-    }
-    for (const file of Array.from(files)) {
-      if (/\.zip$/i.test(file.name)) {
-        const archive = readArchive(new Uint8Array(await file.arrayBuffer()))
-        // Decode the swing and contacts in the first batch, ahead of the larger voice bank.
-        const priority = (name: string) => firstBatch.has(basename(soundName(name)!))
-        const entries = Object.entries(archive).sort(
-          ([a], [b]) => Number(priority(b)) - Number(priority(a)),
-        )
-        for (let i = 0; i < entries.length && this.context === context; i += 8)
-          await Promise.all(
-            entries.slice(i, i + 8).map(([name, data]) => decode(name, data.slice().buffer)),
-          )
-      } else await decode(file.name, await file.arrayBuffer())
-    }
-    if (!decoded) throw Error('No decodable clips')
-    return this.size
-  }
-  private play(key: string, volume = 1, delay = 0, pitch = 1, offset = 0) {
-    const ctx = this.context,
-      buf = this.buffers.get(key)
-    if (!ctx || !buf || !this.enabled) return
-    if (ctx.state !== 'running' && !this.unlocking) return
-    const g = ctx.createGain(),
-      s = ctx.createBufferSource()
-    s.buffer = buf
-    s.playbackRate.value = pitch
-    g.gain.value = volume * this.volume
-    if (key === cue.crush) this.damageLevel = g.gain
-    s.connect(g).connect(ctx.destination)
-    this.active.add(s)
-    s.onended = () => this.active.delete(s)
-    const start = () => {
-      const at = ctx.currentTime + delay
-      if (offset) {
-        g.gain.setValueAtTime(0, at)
-        g.gain.linearRampToValueAtTime(volume * this.volume, at + 0.005)
-      }
-      s.start(at, offset)
-    }
-    // A first key press can start an action one tick before Web Audio resumes.
-    if (ctx.state !== 'running' && this.unlocking) {
-      void this.unlocking.then(() => {
-        if (!this.active.has(s)) return
-        if (ctx.state === 'running') start()
-        else {
-          this.active.delete(s)
-          s.disconnect()
-          if (this.glide === s) this.glide = undefined
-        }
-      })
-    } else start()
-    return s
   }
   private pick(group: keyof typeof voices, delay = 0) {
     const options = voices[group].filter((k) => this.buffers.has(k))
@@ -211,7 +78,7 @@ export class AudioBank {
     let pitch = 0.91 + Math.random() * 0.18
     if (Math.abs(pitch - this.previousPitch) < 0.035) pitch += pitch < 1 ? 0.09 : -0.09
     this.previousPitch = pitch
-    this.play(cue.crush, gain, 0, pitch)
+    this.damageLevel = this.play(cue.crush, gain, 0, pitch)?.level
   }
   private smash(gain: number) {
     if (gain <= this.damageGain) return
@@ -242,8 +109,7 @@ export class AudioBank {
         this.play(cue.bindNeedles, 0.78, 0.3)
         this.play(cue.bindStart)
         this.play(cue.bindCloak)
-        this.bindLoop = this.play(cue.bindLoop)
-        if (this.bindLoop) this.bindLoop.loop = true
+        this.bindLoop = this.loop(cue.bindLoop)
         break
       case 'bindCancel':
         this.stopBindLoop()
@@ -282,19 +148,21 @@ export class AudioBank {
       }
       case 'soarCharge':
         this.soarCues = [
-          this.play(cue.soarStart, 1, 0, 0.95 + Math.random() * 0.1),
-          this.play(cue.soarCharge),
+          this.play(cue.soarStart, 1, 0, 0.95 + Math.random() * 0.1)?.source,
+          this.play(cue.soarCharge)?.source,
         ]
         break
       case 'soarReady': {
-        const cloak = this.play(cue.soarCloak)
-        if (cloak) cloak.loop = true
-        this.soarCues.push(this.play(cue.soarReady, 1, 0, 0.95 + Math.random() * 0.1), cloak)
+        const cloak = this.loop(cue.soarCloak)
+        this.soarCues.push(
+          this.play(cue.soarReady, 1, 0, 0.95 + Math.random() * 0.1)?.source,
+          cloak,
+        )
         break
       }
       case 'soarThrow':
         this.pick('heavy')
-        this.soarCues.push(this.play(cue.soarThrow))
+        this.soarCues.push(this.play(cue.soarThrow)?.source)
         break
       case 'soarHit': {
         const cast = m.cast?.kind === 'soar' ? m.cast : null
@@ -302,7 +170,7 @@ export class AudioBank {
         this.play(distant ? cue.soarDistant : cue.soarHit, 1, 0, 0.95 + Math.random() * 0.1)
         if (this.buffers.has(cue.soarAntic))
           this.soarCues.push(
-            this.play(cue.soarAntic, 1, cast?.wait ?? 0, 0.95 + Math.random() * 0.1),
+            this.play(cue.soarAntic, 1, cast?.wait ?? 0, 0.95 + Math.random() * 0.1)?.source,
           )
         break
       }
@@ -310,9 +178,7 @@ export class AudioBank {
         // Dash Start invokes DoHardLandingEffectNoHit before the launch cue.
         if (this.buffers.has(cue.hardLand)) this.play(cue.hardLand)
         this.play(cue.soarLaunch, 1, 0, 0.95 + Math.random() * 0.1)
-        const flight = this.play(cue.soarFlight)
-        if (flight) flight.loop = true
-        this.soarCues.push(flight)
+        this.soarCues.push(this.loop(cue.soarFlight))
         break
       }
       case 'break':
@@ -365,13 +231,10 @@ export class AudioBank {
   movement(m: Controller, dt: number) {
     if (!this.enabled) return
     const pose = m.pose
-    if (pose === 'glide' && !this.glide) {
-      this.glide = this.play(cue.glide, 2)
-      if (this.glide) this.glide.loop = true
-    } else if (pose !== 'glide' && this.glide) {
-      this.glide.disconnect()
-      this.active.delete(this.glide)
-      this.glide.loop = false
+    if (pose === 'glide') {
+      if (!this.glide || !this.active.has(this.glide)) this.glide = this.loop(cue.glide, 2)
+    } else if (this.glide) {
+      this.stopSource(this.glide)
       this.glide = undefined
     }
     const boosted = pose === 'sprint' && m.silkspeedActive

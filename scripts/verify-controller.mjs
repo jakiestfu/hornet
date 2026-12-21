@@ -1,5 +1,5 @@
-import { soundFiles, soundGroups } from '../src/sounds.ts'
-import { clamber, mantleTime } from '../src/ledge.ts'
+import { soundFiles, soundGroups } from '../src/audio/sounds.ts'
+import { clamber, mantleTime } from '../src/physics/ledge.ts'
 // Read only text and numeric references. The game bundle does not import them.
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -14,7 +14,7 @@ import {
   unit,
   fastBind,
 } from '../src/controller.ts'
-import { clips } from '../src/clips.ts'
+import { clips } from '../src/animation/clips.ts'
 
 const cs =
   'https://raw.githubusercontent.com/ROWANIVERSON-debug/decompiled-silksong/f837dd3a2c4ee0f6a8dcb4dd1f3d54c586b50ff1/Assembly-CSharp/'

@@ -1,9 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Controller, radius, step } from '../src/controller.ts'
-import { CameraShake, profiles } from '../src/shake.ts'
-import { AudioBank, soundName, letterSmashGain } from '../src/audio.ts'
-import { tipContact } from '../src/contact.ts'
+import { CameraShake, profiles } from '../src/render/shake.ts'
+import { soundName } from '../src/audio/sounds.ts'
+import { AudioBank, letterSmashGain } from '../src/audio/bank.ts'
+import { tipContact } from '../src/physics/contact.ts'
 
 const world = { width: 1000, height: 2500, platforms: [] }
 test('pogo follows the point to a thin platform, including a crossing between ticks', () => {
@@ -214,7 +215,7 @@ test('fall rumble stays level, supports reduced and off modes and stops immediat
 })
 
 test('unchosen rebound clips gain weight while the selected clip resets', async () => {
-  const { ReboundPicker } = await import('../src/rebound.ts')
+  const { ReboundPicker } = await import('../src/animation/rebound.ts')
   const picker = new ReboundPicker()
   assert.equal(picker.next(0.25), 'DownSpikeBounce 1')
   // Weights are now 1,2,2. The same draw picks the second entry.

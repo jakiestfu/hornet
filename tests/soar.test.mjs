@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Controller } from '../src/controller.ts'
-import { soarBodyFrame, soarChargeFrame, soarFlash, soarThreadFrame } from '../src/soar.ts'
+import { soarBodyFrame, soarChargeFrame, soarFlash, soarThreadFrame } from '../src/animation/soar.ts'
 
 function launch(distance) {
   const m = new Controller()

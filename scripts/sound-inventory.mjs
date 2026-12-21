@@ -1,6 +1,6 @@
 // Compare catalog metadata only. The importer handles local audio separately.
 import { readFile, readdir, writeFile } from 'node:fs/promises'
-import { soundFiles, soundGroups, basename, soundName } from '../src/sounds.ts'
+import { soundFiles, soundGroups, basename, soundName } from '../src/audio/sounds.ts'
 
 const revision = 'b8058ed2f6e07b92f13094ae7f5c919904084a18'
 async function metadata(file, url) {

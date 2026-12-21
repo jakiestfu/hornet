@@ -1,5 +1,5 @@
-import { attackKey, renderControls } from './controls'
-import type { CharacterRuntime } from './runtime'
+import { attackKey, createDiagram, renderList } from './controls'
+import type { CharacterRuntime } from '../runtime'
 import css from './settings.css'
 import frost from './frost.css'
 import { progressiveBlur } from './blur'
@@ -54,9 +54,19 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
     section.role = 'tabpanel'
     section.setAttribute('aria-labelledby', id)
   }
-  const device = make('small', bindings, 'device')
+  const heading = make('div', bindings, 'device-row')
+  const device = make('small', heading, 'device')
   device.setAttribute('aria-live', 'polite')
-  const list = make('dl', bindings)
+  const switchView = make('button', heading, 'switch-view')
+  const diagram = make('div', bindings, 'diagram')
+  const list = make('dl', bindings, 'move-list')
+  switchView.setAttribute('aria-controls', 'diagram move-list')
+  let preferList = false
+  const viewer = createDiagram(diagram)
+  switchView.onclick = () => {
+    preferList = !preferList
+    position()
+  }
   const footer = make('footer', panel)
   const nav = make('nav', footer)
   nav.setAttribute('aria-label', 'Links')
@@ -145,7 +155,8 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
   function controls() {
     if (bindings.hidden) return
     device.textContent = host.padName ? 'Gamepad · ' + host.padName : 'Keyboard'
-    renderControls(list, host.padName, surface.classList.contains('light'))
+    // Build keycaps only on demand. A device change invalidates the previous list.
+    list.replaceChildren()
     if (dialog.open) position()
   }
   function selectTab(showControls: boolean) {
@@ -156,6 +167,7 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
     input('bindings').hidden = !showControls
     input('controls').setAttribute('aria-selected', String(showControls))
     input('options').setAttribute('aria-selected', String(!showControls))
+    preferList = false
     if (showControls) controls()
     else if (dialog.open) position()
   }
@@ -204,16 +216,37 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
     const r = trigger.getBoundingClientRect()
     const width = dialog.clientWidth,
       height = dialog.clientHeight
-    const w = panel.offsetWidth,
-      gap = 14,
+    const gap = 14,
       edge = 10
     const cx = (r.left + r.right) / 2,
       cy = (r.top + r.bottom) / 2
     const right = width - r.right,
       left = r.left
-    const side = Math.max(left, right) >= w + gap + edge
     const above = r.top > height - r.bottom
     const room = above ? r.top : height - r.bottom
+    const beside = Math.floor(Math.max(left, right) - gap - edge)
+    // Keep the actor visible. Prefer a full-height panel beside her, or use
+    // the space above or below on tablets where neither side fits a diagram.
+    const diagramMin = 530
+    const available = Math.min(
+      width - 26,
+      beside >= diagramMin ? beside : room >= 410 ? width - 26 : 0,
+    )
+    let wide = !bindings.hidden && available >= diagramMin
+    if (wide && !preferList) wide = viewer.show(host.padName, surface.classList.contains('light'))
+    else viewer.hide()
+    if (!bindings.hidden) {
+      switchView.hidden = !wide
+      switchView.textContent = preferList ? 'Diagram' : 'Move list'
+      diagram.hidden = !wide || preferList
+      list.hidden = !diagram.hidden
+      if (!list.hidden && !list.childElementCount)
+        renderList(list, host.padName, surface.classList.contains('light'))
+    }
+    surface.classList.toggle('wide', wide)
+    surface.style.width = wide ? Math.min(available, 670) + 'px' : ''
+    const w = panel.offsetWidth
+    const side = beside >= w
     const vertical = !side && room > 140
     panel.style.maxHeight = (vertical ? room - gap - edge : height - edge * 2) + 'px'
     const h = panel.offsetHeight
@@ -225,6 +258,7 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
   }
   function close() {
     if (!dialog.open) return
+    viewer.hide()
     root.prepend(canvas)
     dialog.close()
     host.paused = false

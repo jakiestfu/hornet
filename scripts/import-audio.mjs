@@ -1,9 +1,9 @@
 // Local sources only. The upstream file listing and cue tables are linked in SOURCES.md.
 import { readFile, writeFile, readdir, stat, mkdir } from 'node:fs/promises'
 import { basename, join } from 'node:path'
-import { readArchive } from '../src/audio.ts'
+import { readArchive } from '../src/audio/archive.ts'
 import { cleanAudio } from './clean-audio.mjs'
-import { basename as id, localSoundName } from '../src/sounds.ts'
+import { basename as id, localSoundName } from '../src/audio/sounds.ts'
 
 const args = process.argv.slice(2)
 const missingOnly = args.includes('--missing')

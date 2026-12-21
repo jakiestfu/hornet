@@ -1,4 +1,4 @@
-import type { Point } from './controller'
+import type { Point } from './types.ts'
 
 export type Target = Pick<DOMRect, 'top' | 'left' | 'bottom' | 'right'>
 

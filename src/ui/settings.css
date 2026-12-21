@@ -289,12 +289,31 @@ option {
   font-weight: 650;
   color: var(--subtle);
 }
-#device {
+#device-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   padding: 4px 0 8px;
+  border-bottom: 1px solid var(--line);
+}
+#switch-view {
+  flex: none;
+  font-size: 12px;
+  font-weight: 650;
+  padding: 5px 0;
+  margin: -5px 0;
+  text-decoration: underline;
+  text-decoration-color: var(--track);
+  text-underline-offset: 3px;
+}
+#switch-view:hover {
+  text-decoration-color: currentColor;
+}
+#device {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  border-bottom: 1px solid var(--line);
 }
 #toggle-touch {
   width: 100%;
@@ -304,7 +323,7 @@ option {
   background: var(--line);
   border-radius: 9px;
 }
-dl {
+dl:not([hidden]) {
   display: grid;
   gap: 6px;
   font-size: 13px;
@@ -413,4 +432,39 @@ nav a:focus-visible {
   input[type='checkbox']::before {
     display: none;
   }
+}
+
+#diagram {
+  margin: 16px auto;
+}
+#diagram > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.wide #panel {
+  padding: 18px 22px;
+}
+.wide dl {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 24px;
+  padding-top: 4px;
+}
+.wide dd svg {
+  font-size: 23px;
+  margin-block: -9px;
+}
+.wide nav {
+  display: flex;
+  gap: 18px;
+  justify-content: center;
+}
+.wide footer {
+  text-align: center;
+}
+.wide footer p {
+  display: inline;
+}
+.wide footer p + p {
+  margin-left: 4px;
 }

@@ -2,6 +2,13 @@ import { test, expect } from '@playwright/test'
 
 test.use({ launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'] } })
 
+// Live controllers can move Hornet during the entrance and change the starting position.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [] }),
+  )
+})
+
 test('the entrance plays without interaction when the browser permits autoplay', async ({
   page,
 }) => {

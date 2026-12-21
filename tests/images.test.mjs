@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { imageEdges } from '../src/terrain.ts'
-import { crossings, imageContact, intact, remainder, fracture, splinters } from '../src/fracture.ts'
+import { imageEdges } from '../src/playground/terrain.ts'
+import { crossings, imageContact, intact, remainder, fracture, splinters } from '../src/playground/fracture.ts'
 import { Controller, radius } from '../src/controller.ts'
 
 const box = { left: 35, top: 300, right: 235, bottom: 460 }

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fc from 'fast-check'
 import { Controller, radius, soarReach, step, hunter } from '../src/controller.ts'
-import { actions } from '../src/bindings.ts'
+import { actions } from '../src/input/bindings.ts'
 
 const controls = actions.filter((action) => action !== 'menu')
 const sequence = fc.array(

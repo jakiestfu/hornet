@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test'
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     window.pad = {
+      index: 0,
       connected: false,
       mapping: 'standard',
       id: 'Test pad',
@@ -740,13 +741,55 @@ test('Tools keep grip and anklets together, and enhanced sprint plays silk foots
   ).toBe(1)
 })
 
-test('the shared controls list follows the connected pad while paused', async ({ page }) => {
+test('the live diagram swaps fitted keyboard for full gamepad without triggering gameplay', async ({
+  page,
+}) => {
+  await page.goto('/#moves')
+  const diagram = page.locator('#diagram > svg')
+  const fitted = diagram.locator('radialGradient[id^="fit-"]')
+  await expect(diagram).toBeVisible()
+  await expect(fitted.first()).toBeAttached()
+  const slash = diagram.locator('[data-input=KeyJ]')
+  await page.keyboard.down('j')
+  await expect(slash).toHaveAttribute('data-pressed', '')
+  await page.keyboard.up('j')
+  await expect(slash).not.toHaveAttribute('data-pressed', '')
+
+  await page.evaluate(() => {
+    pad.connected = true
+    pad.id = 'Xbox Wireless Controller'
+    pad.buttons[0] = { pressed: true, value: 1 }
+  })
+  await expect(diagram).toHaveAccessibleName(/Jump, A button/)
+  await expect(fitted).toHaveCount(0)
+  const jump = diagram.locator('[data-input=south]').first()
+  await expect(jump).toHaveAttribute('data-pressed', '')
+  await page.evaluate(() => (pad.buttons[0] = { pressed: false, value: 0 }))
+  await expect(jump).not.toHaveAttribute('data-pressed', '')
+  await page.keyboard.press('j')
+  await expect(diagram).toHaveAccessibleName(/Jump, A button/)
+  await page.evaluate(() => (pad.connected = false))
+  await expect(fitted.first()).toBeAttached()
+  await expect(diagram).toHaveAccessibleName(/Jump, Space/)
+  expect(await page.evaluate(() => actions.filter((a) => a === 'jump' || a === 'attack'))).toEqual(
+    [],
+  )
+  await page.keyboard.press('Escape')
+  await expect(diagram).toHaveCount(0)
+})
+
+test('the diagram and combinations follow the connected pad while paused', async ({ page }) => {
   await page.goto('/#moves')
   const list = page.locator('hornet-character #bindings')
   await expect(list).toBeVisible()
   await expect(page.locator('#moves, .keys, main kbd')).toHaveCount(0)
   await expect(list.locator('#device')).toHaveText('Keyboard')
-  await expect(list.locator('svg [data-input="ShiftLeft"]')).toBeVisible()
+  const diagram = list.locator('#diagram > svg')
+  await expect(diagram).toBeVisible()
+  await expect(diagram).toHaveAccessibleName(/Walk, Left Shift/)
+  await expect(diagram).toHaveAccessibleName(/Move, W, A, S, D/)
+  await expect(diagram).toHaveAccessibleName(/Jump, Space/)
+  await list.getByRole('button', { name: 'Move list' }).click()
   await expect(list.getByRole('img', { name: 'Space', exact: true }).first()).toBeVisible()
   const soar = list.locator('dl > div').filter({ hasText: 'Silk Soar' })
   const inputs = () =>
@@ -760,10 +803,9 @@ test('the shared controls list follows the connected pad while paused', async ({
   await expect(list).toContainText('R2')
   await expect(list.getByRole('img', { name: 'Square button' }).first()).toBeVisible()
   await expect(list.locator('[data-input=Space]')).toHaveCount(0)
-  await expect(list).not.toContainText('Walk')
   expect(await inputs()).toEqual(['down', 'lt', 'lb'])
   await page.keyboard.press('j')
-  await expect(list.locator('[data-input=west]').first()).toBeVisible()
+  await expect(list.locator('dl [data-input=west]:visible').first()).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.locator('hornet-character')).toHaveJSProperty('paused', false)
   await page.evaluate(() => (pad.buttons[9].pressed = true))
@@ -774,12 +816,18 @@ test('the shared controls list follows the connected pad while paused', async ({
   })
   await expect(list).toBeVisible()
   await expect(list.locator('#device')).toContainText('DualSense')
+  await expect(diagram).toBeVisible()
+  await expect(diagram).toHaveAccessibleName(/Jump, Cross button/)
+  await expect(diagram).not.toHaveAccessibleName(/Walk/)
   await page.evaluate(() => (pad.id = 'Xbox Wireless Controller'))
   await expect(list).toContainText('RT')
-  await expect(list.getByRole('img', { name: 'X button' }).first()).toBeVisible()
+  await expect(diagram).toHaveAccessibleName(/Slash, X button/)
+  await expect(list.locator('dl')).toBeHidden()
   await page.evaluate(() => (pad.connected = false))
   await expect(list.locator('#device')).toHaveText('Keyboard')
-  await expect(list.locator('[data-input=Space]').first()).toBeVisible()
+  await expect(diagram).toHaveAccessibleName(/Jump, Space/)
+  await list.getByRole('button', { name: 'Move list' }).click()
+  await expect(list.locator('dl [data-input=Space]').first()).toBeVisible()
   await expect(list.locator('[data-input=rt]')).toHaveCount(0)
   await expect(page).not.toHaveURL(/#moves/)
 })

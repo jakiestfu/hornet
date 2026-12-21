@@ -1,4 +1,4 @@
-import type { Effect } from './controller'
+import type { Effect } from '../controller'
 
 export type ShakeMode = 'on' | 'reduced' | 'off'
 export type ShakeProfile = { magnitude: number; duration: number; decay: (age: number) => number }

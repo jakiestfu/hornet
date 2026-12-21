@@ -6,7 +6,7 @@ const site = fileURLToPath(new URL('../dist/site', import.meta.url))
 // Discard retired page assets from previous local builds before publishing.
 await rm(site, { recursive: true, force: true })
 await mkdir(site + '/demo', { recursive: true })
-await mkdir(site + '/src', { recursive: true })
+await mkdir(site + '/src/ui', { recursive: true })
 await build({
   entryPoints: ['demo/home.ts', 'demo/article.ts'],
   outdir: site + '/dist',
@@ -18,7 +18,7 @@ for (const file of [
   'index.html',
   'article.html',
   'LICENSE',
-  'src/frost.css',
+  'src/ui/frost.css',
   'demo/home.css',
   'demo/article.css',
   'demo/mask.svg',

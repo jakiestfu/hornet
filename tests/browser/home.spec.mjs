@@ -1,10 +1,30 @@
 import { test, expect } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
 
 // These scenarios drive keyboard input. Keep live hardware from steering the actor.
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() =>
     Object.defineProperty(navigator, 'getGamepads', { value: () => [] }),
   )
+})
+
+test('the homepage, README and browser extensions share the package description', async ({
+  page,
+}) => {
+  const { description } = JSON.parse(await readFile('package.json', 'utf8'))
+  expect(await readFile('README.md', 'utf8')).toContain(description)
+  for (const browser of ['chromium', 'firefox']) {
+    const manifest = JSON.parse(await readFile(`dist/extension/${browser}/manifest.json`, 'utf8'))
+    expect(manifest.description).toBe(description)
+  }
+  await page.goto('/')
+  await expect(page).toHaveTitle('hornet.ts | ' + description)
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', description)
+  await expect(page.locator('meta[property="og:description"]')).toHaveAttribute(
+    'content',
+    description,
+  )
+  await expect(page.locator('h1')).toHaveText(description + '.')
 })
 
 test('Hornet floats onto the centered platform without a click, and restarts there', async ({
@@ -154,7 +174,7 @@ test('the navbar opens the Controls tab in Hornet’s modal and returns input to
   await expect(page.getByRole('dialog')).toHaveCount(1)
   await expect(hero.locator('dialog #controls')).toBeFocused()
   await expect(hero.locator('#controls')).toHaveAttribute('aria-selected', 'true')
-  await expect(hero.locator('#bindings')).toContainText('Silk Soar')
+  await expect(hero.locator('#diagram')).toBeVisible()
   await expect(hero).toHaveJSProperty('paused', true)
   await page.keyboard.press('ArrowLeft')
   await expect(hero.locator('#config')).toBeVisible()
@@ -166,6 +186,43 @@ test('the navbar opens the Controls tab in Hornet’s modal and returns input to
   await hero.locator('#character').click()
   await expect(hero.locator('#options')).toHaveAttribute('aria-selected', 'true')
 })
+
+test('Controls can widen for a diagram and switch to a complete list on a phone', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.waitForFunction(() => document.querySelector('hornet-character').player.grounded)
+  await page.locator('[data-dialog=moves]').click()
+  const diagram = page.locator('#diagram')
+  const surface = page.locator('#surface')
+  await expect(diagram).toBeVisible()
+  const moves = page.locator('#move-list')
+  await expect(moves).toBeHidden()
+  await expect(moves.locator('svg')).toHaveCount(0)
+  const wide = await surface.boundingBox()
+  expect(wide.width).toBeGreaterThan(500)
+  const actor = await page.locator('#character').boundingBox()
+  expect(wide.x >= actor.x + actor.width || wide.x + wide.width <= actor.x).toBe(true)
+  await page.getByRole('button', { name: 'Move list' }).click()
+  await expect(diagram).toBeHidden()
+  await expect(moves).toBeVisible()
+  await expect(moves).toContainText('Silk Soar')
+  await page.getByRole('button', { name: 'Diagram' }).click()
+  await expect(diagram).toBeVisible()
+  await expect(moves).toBeHidden()
+  await page.locator('#options').click()
+  expect((await surface.boundingBox()).width).toBeLessThan(wide.width)
+  await page.locator('#controls').click()
+  await page.setViewportSize({ width: 375, height: 710 })
+  await expect(diagram).toBeHidden()
+  await expect(page.locator('#switch-view')).toBeHidden()
+  await expect(page.locator('#bindings dl [data-input=ShiftLeft]')).toBeVisible()
+  await expect(page.locator('#bindings dl [data-input=KeyT]')).toBeVisible()
+  expect(await page.locator('#panel').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await page.setViewportSize({ width: 1350, height: 800 })
+  await expect(diagram).toBeVisible()
+})
+
 test('saved bookmark runs across origins, toggles off and restores original markup', async ({
   page,
 }) => {

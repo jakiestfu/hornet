@@ -1,5 +1,5 @@
 import clipping, { type MultiPolygon, type Pair, type Ring } from 'polygon-clipping'
-import type { Point, World } from './controller.ts'
+import type { Point, World } from '../controller.ts'
 export type Outline = MultiPolygon
 type Box = { left: number; top: number; width: number; height: number }
 export const intact: Outline = [

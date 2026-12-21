@@ -1,8 +1,9 @@
 import { build } from 'esbuild'
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { zipSync, strToU8 } from 'fflate'
-import { localSoundName } from '../src/sounds.ts'
+import { localSoundName } from '../src/audio/sounds.ts'
 
+const { version, description } = JSON.parse(await readFile('package.json', 'utf8'))
 const forNpm = process.argv.includes('--npm')
 const packer = forNpm ? await import('./package-assets.mjs') : null
 const sources = Object.create(null)
@@ -43,6 +44,18 @@ const options = {
   plugins: [
     ...(packer ? [packer.webAssets] : []),
     {
+      name: 'keyline-labels',
+      setup(ctx) {
+        // Match the separator in Hornet's UI for Keyline's generated screen reader text.
+        ctx.onLoad(
+          { filter: /[\\/]keyline-ui[\\/].*[\\/](accessibility|companion)\.js$/ },
+          async ({ path }) => ({
+            contents: (await readFile(path, 'utf8')).replaceAll(String.fromCharCode(8212), '·'),
+          }),
+        )
+      },
+    },
+    {
       name: 'local-audio',
       setup(ctx) {
         ctx.onResolve({ filter: /^local-sounds$/ }, () => ({ path: 'sounds', namespace: 'audio' }))
@@ -77,9 +90,8 @@ if (!forNpm) {
     const manifest = {
       manifest_version: 3,
       name: 'hornet.js',
-      version: JSON.parse(await readFile('package.json', 'utf8')).version,
-      description:
-        'Bring Hornet to the current page. Click again to remove her and repair the page.',
+      version,
+      description,
       permissions: ['activeTab', 'scripting'],
       icons: { 128: 'icon.png' },
       action: { default_title: 'Toggle Hornet', default_icon: 'icon.png' },

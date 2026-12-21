@@ -1,4 +1,4 @@
-import type { Surface, ImageWall } from './controller'
+import type { Surface, ImageWall } from '../controller'
 import { crossings, type Outline } from './fracture.ts'
 
 type Box = Required<Pick<Surface, 'top' | 'bottom' | 'left' | 'right'>>

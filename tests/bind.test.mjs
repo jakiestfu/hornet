@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Controller, step, unit } from '../src/controller.ts'
-import { BindParticles } from '../src/bind-particles.ts'
-import { readPad } from '../src/gamepad.ts'
+import { BindParticles } from '../src/render/bind-particles.ts'
+import { readPad } from '../src/input/gamepad.ts'
 const world = { width: 1200, height: 1400, platforms: [] }
 function actor(fields = {}) {
   return Object.assign(

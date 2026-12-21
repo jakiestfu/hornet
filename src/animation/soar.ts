@@ -1,5 +1,5 @@
 import { clips } from './clips.ts'
-import { soarReadyAt, soarDelay, soarBodyFps as bodyFps, type Controller } from './controller.ts'
+import { soarReadyAt, soarDelay, soarBodyFps as bodyFps, type Controller } from '../controller.ts'
 
 type Soar = Extract<Controller['cast'], { kind: 'soar' }>
 

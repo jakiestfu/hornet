@@ -1,4 +1,5 @@
-import type { Point, World, Surface } from './controller.ts'
+import { clamp, radius, step, unit } from './motion.ts'
+import type { Point, World, Surface } from './types.ts'
 
 // CheckClamberLedge uses two downward probes, in Unity units. Here y grows down.
 export const clamber = {
@@ -72,4 +73,22 @@ export function findCorner(
     }
   }
   return result
+}
+
+export type Mantle = { kind: 'mantle'; age: number; start: Point; corner: Point }
+export function advanceMantle(w: World, actor: Point & { face: number }, m: Mantle) {
+  const support = ledge(w, m.start.y, actor.face, m.corner, unit)
+  if (!support) return 'lost'
+  m.age += step
+  const t = m.age / mantleTime
+  // HeroMotion::advanceScript lifts first, then crosses the lip.
+  actor.y = m.start.y + (m.corner.y - m.start.y) * Math.min(1, t / 0.55)
+  actor.x = clamp(
+    m.start.x + (support.end - m.start.x) * clamp((t - 0.55) / 0.45, 0, 1),
+    radius,
+    w.width - radius,
+  )
+  if (t < 1 - 1e-8) return 'active'
+  actor.y = m.corner.y
+  return 'landed'
 }

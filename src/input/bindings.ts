@@ -1,5 +1,5 @@
 import type { buttons } from 'keyline-ui'
-import type { Action } from './controller'
+import type { Action } from '../controller'
 
 type Binding = {
   codes: readonly string[]

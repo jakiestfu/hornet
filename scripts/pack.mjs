@@ -3,7 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
-import { clips } from '../src/clips.ts'
+import { clips } from '../src/animation/clips.ts'
 const dir = process.argv[2]
 if (!dir) throw new Error('Pass the path to DefaultHornetAtlases as an argument')
 const root = fileURLToPath(new URL('..', import.meta.url))

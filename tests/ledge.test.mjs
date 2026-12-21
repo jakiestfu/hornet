@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Controller } from '../src/controller.ts'
-import { advance, fracture, intact, imageContact } from '../src/fracture.ts'
+import { advance, fracture, intact, imageContact } from '../src/playground/fracture.ts'
 const platform = { left: 300, right: 500, top: 400 }
 const world = { width: 800, height: 700, platforms: [platform] }
 function actor(x, dir = 1) {

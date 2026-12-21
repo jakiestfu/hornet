@@ -1,6 +1,6 @@
 // Read metadata only. Map atlas rectangles back to local IDs, retaining aliases.
 import { readFile } from 'node:fs/promises'
-import { clips } from '../src/clips.ts'
+import { clips } from '../src/animation/clips.ts'
 
 const url =
   'https://raw.githubusercontent.com/abo-coder/silksongskincreator/7fe42c9c2c014170a4a2393e9f0e043a753f655d/Animations/Data/Knight.json'

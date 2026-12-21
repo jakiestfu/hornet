@@ -1,6 +1,6 @@
 import { buttons } from 'keyline-ui'
 import { actions, bindings } from './bindings.ts'
-import type { Action } from './controller'
+import type { Action } from '../controller'
 
 // Resolve Keyline's standard button positions once, outside the frame loop.
 const inputs = actions.map((action) => ({

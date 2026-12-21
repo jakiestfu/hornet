@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Controller, unit } from '../src/controller.ts'
-import { tipContact } from '../src/contact.ts'
-import { reboundClips, reboundPlaying } from '../src/rebound.ts'
+import { tipContact } from '../src/physics/contact.ts'
+import { reboundClips, reboundPlaying } from '../src/animation/rebound.ts'
 
 const world = { width: 4000, height: 3000, platforms: [] }
 const near = (actual, expected, epsilon = 1e-6) =>

@@ -1,5 +1,5 @@
 import { bindReset } from './reset'
-import { progressiveBlur } from '../src/blur'
+import { progressiveBlur } from '../src/ui/blur'
 import type { HornetCharacter } from '../src/hornet'
 import type { Action } from '../src/controller'
 
