@@ -348,6 +348,7 @@ export class Controller {
     this.vx = 0
     this.face = this.wall
     const grip = this.clingGrip && dir === this.wall && this.gripCooldown <= 0
+    const wasLocked = this.gripping && this.vy === 0
     if (this.gripping && !grip) this.gripCooldown = motion.gripPause
     this.gripping = grip
     if (vertical < 0 || this.scrambleTime > 0) {
@@ -358,6 +359,7 @@ export class Controller {
       this.stickTime = motion.wallStick
     } else if (grip) {
       this.vy = approach(Math.max(0, this.vy), 0, motion.gripBrake * unit * step)
+      if (!wasLocked && this.vy === 0) this.events.push('wallGrip')
       this.wallLaunch = 0
       this.stickTime = motion.wallStick
     } else if (this.stickTime > 1e-8) {

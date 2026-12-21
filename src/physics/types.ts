@@ -37,6 +37,7 @@ export type Effect =
   | 'bindCancel'
   | 'jump'
   | 'double'
+  | 'wallGrip'
   | 'land'
   | 'hardLand'
   | Impact

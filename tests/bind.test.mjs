@@ -98,16 +98,42 @@ test('bind respects dash and attack recovery locks and maps to the east button',
 })
 test('release particles are randomized, move independently and expire', () => {
   const p = new BindParticles()
-  p.emit(0, 0, () => 0.5)
+  let seed = 0
+  p.emit(0, 0, () => (seed += 0.37) % 1)
   const n = p.count
-  assert.equal(n, 36)
+  assert.equal(n, 18)
   const [a, b] = [p.motes[0], p.motes.at(-1)]
   const x = a.x
-  p.update(step)
+  p.update(0.05)
   assert.notEqual(x, a.x)
   assert.notEqual(a.vx, b.vx)
   p.emit(0, 0, () => 0.1)
   assert.notEqual(n, p.count)
   for (let i = 0; i < 120; i++) p.update(step)
+  assert.equal(p.count, 0)
+})
+
+test('only the heal flashes white and the fade continues after control returns', () => {
+  const p = new BindParticles()
+  p.charge(0, 0)
+  p.update(0.1)
+  assert.ok(p.count > 0)
+  assert.equal(p.flash, 0)
+  p.emit(0, 0)
+  for (const [dt, alpha, frame] of [
+    [0.005, 0.425, 0],
+    [0.005, 0.85, 0],
+    [0.01, 0.85, 0],
+    [0.03, (0.85 * 0.32) / 0.35, 1],
+    [0.05, (0.85 * 0.27) / 0.35, 2],
+    [0.095, 0.425, 3],
+    [0.175, 0, 7],
+  ]) {
+    p.update(dt)
+    assert.ok(Math.abs(p.flash - alpha) < 1e-6)
+    assert.equal(p.lightFrame, frame)
+  }
+  p.clear()
+  assert.equal(p.flash, 0)
   assert.equal(p.count, 0)
 })

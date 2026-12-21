@@ -417,6 +417,16 @@ test('Fast Bind uses ground and air poses, real sounds and a single physical bur
 }) => {
   await page.goto('/tests/browser/fixtures/motion.html')
   await page.waitForFunction(() => player.grounded)
+  await page.evaluate(() => {
+    const ctx = document.querySelector('hornet-character').runtime.ctx
+    const fill = ctx.fillRect.bind(ctx)
+    window.healTints = []
+    ctx.fillRect = (...args) => {
+      if (ctx.globalCompositeOperation === 'source-atop')
+        healTints.push({ alpha: ctx.globalAlpha, binding: !!player.binding })
+      fill(...args)
+    }
+  })
   await page.keyboard.press('b')
   await page.waitForFunction(() => player.binding && !player.binding.air)
   await page.waitForFunction(() => actions.includes('bindBurst'))
@@ -429,6 +439,9 @@ test('Fast Bind uses ground and air poses, real sounds and a single physical bur
     () =>
       !player.binding && !document.querySelector('hornet-character').runtime.paint.particles.count,
   )
+  const tints = await page.evaluate(() => healTints)
+  expect(tints.some((t) => t.binding && t.alpha > 0.5)).toBe(true)
+  expect(tints.some((t) => !t.binding && t.alpha < 0.4)).toBe(true)
   const samples = await page.evaluate(() =>
     played.filter((s) => s.state === 'running').map((s) => s.key),
   )

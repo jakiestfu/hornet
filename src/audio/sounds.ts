@@ -56,7 +56,8 @@ export const soundGroups = {
   scramble: series('hornet_wall_scramble_', 3),
   attack: series('a', 23).filter((_, i) => ![14, 15, 16, 18, 21, 22].includes(i + 1)),
   heavy: [14, 15, 16, 18, 21, 22, 24].map((n) => 'a' + n + '.wav'),
-  grunt: series('g', 30),
+  // The supplied g20 is byte-identical to g10. Keep a single entry in the random pool.
+  grunt: series('g', 30).filter((name) => name !== 'g20.wav'),
   taunt: series('t', 4),
   cloak: series('hornet_run_start_', 6),
 }
@@ -78,6 +79,8 @@ function mapFiles<K extends string, P, T>(files: Record<K, P>, convert: (value: 
 export const cue = mapFiles(soundFiles, basename)
 export const steps = mapFiles(stepFiles, basename)
 export const voices = mapFiles(soundGroups, (paths) => paths.map(basename))
+// The last foot contact in scramble_02, skipping the preceding steps.
+export const wallGrip = { key: voices.scramble[1], offset: 0.19 }
 // Short, descriptive stems for files on disk and in the bundled sound bank.
 const local = new Map<string, string>()
 const originals = new Map<string, string>()

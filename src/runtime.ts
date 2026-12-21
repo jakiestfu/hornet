@@ -326,6 +326,8 @@ export class CharacterRuntime {
       if (previousLetters > 0 && m.lettersHit > previousLetters) this.sounds.action('letter', m)
       this.elapsed -= step
       for (const action of m.events.splice(0)) {
+        if (action === 'bind') this.paint.particles.charge(m.x, m.y - 49.5)
+        if (action === 'bindCancel') this.paint.particles.clear()
         if (action === 'bindBurst') this.paint.particles.emit(m.x, m.y - 49.5)
         this.shake.action(action)
         this.sounds.action(action, m)

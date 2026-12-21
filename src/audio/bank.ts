@@ -1,4 +1,4 @@
-import { cue, voices, steps } from './sounds.ts'
+import { cue, voices, steps, wallGrip } from './sounds.ts'
 import { Playback } from './playback.ts'
 import type { Controller, Effect } from '../controller.ts'
 
@@ -126,6 +126,9 @@ export class AudioBank extends Playback {
         break
       case 'double':
         this.play(cue.doubleJump)
+        break
+      case 'wallGrip':
+        this.play(wallGrip.key, 0.82, 0, 1, wallGrip.offset)
         break
       case 'dash':
         this.play(cue.dash)

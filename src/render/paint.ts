@@ -17,13 +17,14 @@ export class Painter {
     const sample = this.animator.sample(m, t, this.reducedMotion.matches)
     if (sample.offsetY) c.translate(0, sample.offsetY)
     sprite(c, sample.body, sample.planted)
-    if (sample.flash) {
+    const flash = Math.max(sample.flash ?? 0, this.reducedMotion.matches ? 0 : this.particles.flash)
+    if (flash) {
       // The character is the only layer on the cleared canvas at this point.
       // Mix white into its opaque pixels without brightening the silk or page.
       const [, , w, h, ox, oy] = data[sample.body]
       c.save()
       c.globalCompositeOperation = 'source-atop'
-      c.globalAlpha = sample.flash
+      c.globalAlpha = flash
       c.fillStyle = '#fff'
       c.fillRect(ox - w / 2, -oy - h / 2, w, h)
       c.restore()
@@ -114,7 +115,7 @@ export class Painter {
     if (this.particles.count) {
       c.save()
       c.filter = this.silkFilter
-      this.particles.draw(c, () => sprite(c, clips.bindLight[0]))
+      this.particles.draw(c, (i) => sprite(c, clips.bindLight[i]), this.reducedMotion.matches)
       c.restore()
     }
   }

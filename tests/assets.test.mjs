@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
 import { zipSync } from 'fflate'
 import { AudioBank } from '../src/audio/bank.ts'
@@ -15,6 +16,7 @@ import { join } from 'node:path'
 test('every shipped recording is selected by a playback path', async (t) => {
   const bank = new AudioBank()
   const unheard = new Set()
+  const recordings = new Map()
   for (const file of await readdir('assets/audio')) {
     if (file.startsWith('.')) continue
     const name = soundName(file)
@@ -23,6 +25,9 @@ test('every shipped recording is selected by a playback path', async (t) => {
     assert.match(file, /^[a-z0-9_]+[.](wav|mp3|ogg|m4a)$/)
     const bytes = await readFile(join('assets/audio', file))
     assert.ok(bytes.equals(cleanAudio(file, bytes)), 'tagged recording: ' + file)
+    const digest = createHash('sha256').update(bytes).digest('hex')
+    assert.ok(!recordings.has(digest), `${file} duplicates ${recordings.get(digest)}`)
+    recordings.set(digest, file)
     const key = name.slice(0, name.lastIndexOf('.'))
     assert.ok(!unheard.has(key), 'duplicate recording: ' + file)
     unheard.add(key)
@@ -51,6 +56,7 @@ test('every shipped recording is selected by a playback path', async (t) => {
       'attack',
       'letter',
       'jump',
+      'wallGrip',
       'double',
       'dash',
       'taunt',

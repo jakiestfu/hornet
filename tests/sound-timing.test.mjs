@@ -13,15 +13,19 @@ function timeline(t) {
   const ctx = {
     state: 'running',
     currentTime: 0,
-    createGain: () => ({ gain: {}, connect() {} }),
+    createGain: () => ({
+      gain: { setValueAtTime() {}, linearRampToValueAtTime() {} },
+      connect() {},
+    }),
     createBufferSource: () => ({
       playbackRate: {},
       connect: (g) => g,
       disconnect() {
         this.disconnected = true
       },
-      start(at) {
+      start(at, offset) {
         this.at = at
+        this.offset = offset
         played.push(this)
       },
       stop() {
@@ -43,6 +47,43 @@ function timeline(t) {
   const time = (key) => sounds(key)[0]?.at
   return { m, bank, action, tick, sounds, time }
 }
+
+test('Cling Grip sounds once when braking finishes and again after releasing and regripping', (t) => {
+  const { m, tick, sounds } = timeline(t)
+  const world = { width: 1000, height: 1800, platforms: [] }
+  const advance = (n) => {
+    for (let i = 0; i < n; i++) tick(world)
+  }
+  const contacts = () => sounds(voices.scramble[1])
+  Object.assign(m, { x: 970, grounded: false, vy: 250 })
+  m.input('right', true)
+  advance(55)
+  assert.equal(m.pose, 'slide')
+  assert.equal(contacts().length, 0)
+  m.clingGrip = true
+  tick(world)
+  assert.ok(m.vy > 0)
+  assert.equal(contacts().length, 0)
+  advance(90)
+  assert.equal(m.pose, 'cling')
+  assert.deepEqual(
+    contacts().map((s) => s.offset),
+    [0.19],
+  )
+  m.input('right', false)
+  advance(45)
+  assert.equal(m.pose, 'slide')
+  m.input('right', true)
+  advance(60)
+  assert.equal(contacts().length, 2)
+  m.input('up', true)
+  advance(30)
+  assert.equal(m.pose, 'climb')
+  assert.equal(contacts().length, 2)
+  m.input('up', false)
+  tick(world)
+  assert.equal(contacts().length, 3)
+})
 
 test('Soar stops the throw at impact and uses distinct preparation, launch, flight and roof cues', (t) => {
   const { m, tick, sounds, time } = timeline(t)
