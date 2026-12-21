@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { zipSync } from 'fflate'
 import { AudioBank, readArchive, soundName } from '../src/audio.ts'
+import { cleanAudio } from '../scripts/clean-audio.mjs'
+import { localSoundName } from '../src/sounds.ts'
 import { readPad } from '../src/gamepad.ts'
 import { clips } from '../src/clips.ts'
 import sharp from 'sharp'
@@ -16,6 +18,10 @@ test('every shipped recording is selected by a playback path', async (t) => {
     if (file.startsWith('.')) continue
     const name = soundName(file)
     assert.ok(name, 'unused recording: ' + file)
+    assert.equal(localSoundName(name), file)
+    assert.match(file, /^[a-z0-9_]+[.](wav|mp3|ogg|m4a)$/)
+    const bytes = await readFile(join('assets/audio', file))
+    assert.ok(bytes.equals(cleanAudio(file, bytes)), 'tagged recording: ' + file)
     const key = name.slice(0, name.lastIndexOf('.'))
     assert.ok(!unheard.has(key), 'duplicate recording: ' + file)
     unheard.add(key)
@@ -83,6 +89,29 @@ test('all clip IDs fit the shipped atlas, including FX', async () => {
   }
   assert.equal(clips.taunt.length, 23)
 })
+test('WAV cleanup strips both ID3 and INFO and preserves the exact recording', async () => {
+  const original = await readFile('assets/audio/land_hard.wav')
+  const tagged = Buffer.concat([
+    original,
+    Buffer.from('LIST\x04\0\0\0INFOid3 \x03\0\0\0ID3\0ID3 \x03\0\0\0ID3\0'),
+  ])
+  tagged.writeUInt32LE(tagged.length - 8, 4)
+  assert.deepEqual(cleanAudio('land_hard.wav', tagged), original)
+  assert.equal(localSoundName('hornet land hard new.wav'), 'land_hard.wav')
+  assert.equal(soundName('land_hard.mp3'), 'hornet_land_hard_new.mp3')
+})
+
+test('MP3 cleanup leaves audio frames between the ID3v2 and ID3v1 tags intact', () => {
+  const body = Buffer.from([255, 251, 144, 100])
+  const tagged = Buffer.concat([
+    Buffer.from([73, 68, 51, 3, 0, 0, 0, 0, 0, 1, 0]),
+    body,
+    Buffer.from('TAG'),
+    Buffer.alloc(125),
+  ])
+  assert.deepEqual(cleanAudio('land_hard.mp3', tagged), body)
+})
+
 test('sound ZIP import handles nested paths and filters unused recordings', () => {
   const zip = zipSync({
     'Hornet/Voices/t1.wav': new Uint8Array(10),

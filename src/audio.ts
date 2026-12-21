@@ -108,8 +108,9 @@ export class AudioBank {
     const context = (this.context ??= new AudioContext())
     let decoded = 0
     const decode = async (name: string, bytes: ArrayBuffer) => {
-      const k = basename(name)
-      if (!soundName(name)) return
+      const source = soundName(name)
+      if (!source) return
+      const k = basename(source)
       try {
         const buffer = await context.decodeAudioData(bytes)
         if (this.context !== context) return
@@ -123,7 +124,7 @@ export class AudioBank {
       if (/\.zip$/i.test(file.name)) {
         const archive = readArchive(new Uint8Array(await file.arrayBuffer()))
         // Decode the swing and contacts in the first batch, ahead of the larger voice bank.
-        const priority = (name: string) => firstBatch.has(basename(name))
+        const priority = (name: string) => firstBatch.has(basename(soundName(name)!))
         const entries = Object.entries(archive).sort(
           ([a], [b]) => Number(priority(b)) - Number(priority(a)),
         )
@@ -268,11 +269,12 @@ export class AudioBank {
         this.play(cue.clawline)
         this.pick('attack')
         break
+      case 'soarApex':
       case 'hardLand':
       case 'land': {
-        const hard = e === 'hardLand'
+        const hard = e !== 'land'
         // HeroAudioController.hardLanding is independent of the footstep surface.
-        // The supplied pack omits this source. Preserve the one-sample fallback.
+        // Standalone builds can still omit the dedicated hard impact.
         if (hard && this.buffers.has(cue.hardLand)) this.play(cue.hardLand)
         else this.play(cue.land, hard ? 2 : 1)
         if (hard) this.pick('grunt')
@@ -284,6 +286,12 @@ export class AudioBank {
           this.play(cue.soarCharge),
         ]
         break
+      case 'soarReady': {
+        const cloak = this.play(cue.soarCloak)
+        if (cloak) cloak.loop = true
+        this.soarCues.push(this.play(cue.soarReady, 1, 0, 0.95 + Math.random() * 0.1), cloak)
+        break
+      }
       case 'soarThrow':
         this.pick('heavy')
         this.soarCues.push(this.play(cue.soarThrow))
@@ -307,10 +315,6 @@ export class AudioBank {
         this.soarCues.push(flight)
         break
       }
-      case 'soarApex':
-        if (this.buffers.has(cue.hardLand)) this.play(cue.hardLand)
-        this.pick('grunt')
-        break
       case 'break':
       case 'tink':
         this.smash(smashGain)

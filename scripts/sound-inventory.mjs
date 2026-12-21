@@ -1,6 +1,6 @@
 // Compare catalog metadata only. The importer handles local audio separately.
 import { readFile, readdir, writeFile } from 'node:fs/promises'
-import { soundFiles, soundGroups, basename } from '../src/sounds.ts'
+import { soundFiles, soundGroups, basename, soundName } from '../src/sounds.ts'
 
 const revision = 'b8058ed2f6e07b92f13094ae7f5c919904084a18'
 async function metadata(file, url) {
@@ -31,7 +31,7 @@ function add(id, filename) {
   rows.push([
     id,
     filename,
-    local.find(matches) ?? '',
+    local.find((n) => soundName(n) && matches(soundName(n))) ?? '',
     source?.split('/').at(-1) ?? '',
     path ? 'https://github.com/Lilya-xing/Hornet/blob/' + revision + '/' + path : '',
   ])

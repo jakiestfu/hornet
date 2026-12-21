@@ -1,7 +1,7 @@
 import { build } from 'esbuild'
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { zipSync, strToU8 } from 'fflate'
-import { soundName } from '../src/sounds.ts'
+import { localSoundName } from '../src/sounds.ts'
 
 const forNpm = process.argv.includes('--npm')
 const packer = forNpm ? await import('./package-assets.mjs') : null
@@ -12,7 +12,7 @@ const files = await readdir('assets/audio').catch((error) => {
 })
 const included = new Set()
 for (const name of files.sort()) {
-  const key = soundName(name)
+  const key = localSoundName(name)
   if (!key) continue
   const stem = key.slice(0, key.lastIndexOf('.'))
   if (included.has(stem)) throw Error('Duplicate sound source for ' + stem)

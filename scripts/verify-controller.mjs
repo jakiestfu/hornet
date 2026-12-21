@@ -276,6 +276,12 @@ const delay = Number(state('Start Delay').match(/time = <literal> = ([\d.]+)/)[1
 const charge = Number(state('Ground Charge').match(/time = Charge Time = ([\d.]+)/)[1])
 const needle = Number(state('Throw Needle').match(/vector = <literal> = \(0\.00, ([\d.]+)\)/)[1])
 const pull = Number(state('Dash Start').match(/y = Jump Speed = ([\d.]+)/)[1])
+for (const sound of [soundFiles.soarReady, soundFiles.soarCloak]) {
+  assert.ok(
+    state('Ground Charged').includes('audioClip = <literal> = ' + sound.slice(0, -4) + ' '),
+    sound,
+  )
+}
 assert.match(state('Ground Charged'), /transition BUTTON UP -> Throw Needle Start/)
 assert.match(state('Ground Charge'), /transition BUTTON UP -> Charge Cancel Ground/)
 const soar = Object.assign(new Controller(), {

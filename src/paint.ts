@@ -1,17 +1,8 @@
-import {
-  Controller,
-  apexHold,
-  soarReach,
-  fastBind,
-  hunter,
-  soarDelay,
-  soarReadyAt,
-  soarBodyFps,
-} from './controller'
+import { Controller, apexHold, soarReach, fastBind, hunter } from './controller'
 import { BindParticles } from './bind-particles'
 import { ReboundPicker, reboundClips, reboundPlaying } from './rebound'
 import { clips } from './clips'
-import { soarBodyFrame, soarThreadFrame } from './soar'
+import { soarBodyFrame, soarChargeFrame, soarFlash, soarThreadFrame } from './soar'
 import texture from '../assets/hornet.webp'
 import frames from '../assets/frames.json'
 type Ctx = CanvasRenderingContext2D
@@ -78,6 +69,7 @@ function sprite(c: Ctx, id: number, planted = false) {
 }
 
 export class Painter {
+  private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
   contact?: { x: number; y: number; frame: number; face: number }
   readonly particles = new BindParticles()
   silkFilter = 'none'
@@ -210,18 +202,30 @@ export class Painter {
       case 'soar': {
         const cast = m.cast
         if (cast?.kind !== 'soar') break
-        const end = Math.min(cast.cancelAt, cast.throwAt)
-        // Ground Charged uses FlashingSuperDash. The web brightness is approximate.
-        const ready = cast.age + 1e-8 >= soarReadyAt && cast.age < end
-        if (ready) {
+        const body = soarBodyFrame(cast)
+        sprite(c, body)
+        const white = soarFlash(cast, this.reducedMotion.matches)
+        if (white) {
+          // The character is the only layer on the cleared canvas at this point.
+          // Mix white into its opaque pixels without brightening the silk or page.
+          const [, , w, h, ox, oy] = data[body]
           c.save()
-          c.filter = 'brightness(1.6)'
+          c.globalCompositeOperation = 'source-atop'
+          c.globalAlpha = white
+          c.fillStyle = '#fff'
+          c.fillRect(ox - w / 2, -oy - h / 2, w, h)
+          c.restore()
         }
-        sprite(c, soarBodyFrame(cast))
-        if (ready) c.restore()
-        if (cast.age >= end) play('soarChargeEnd', soarBodyFps, undefined, cast.age - end)
-        else if (cast.age >= soarDelay)
-          play('soarCharge', soarBodyFps, undefined, cast.age - soarDelay)
+        const silk = soarChargeFrame(cast)
+        if (silk) {
+          // The FSM starts Antic Effect L and R together.
+          c.save()
+          c.filter = this.silkFilter
+          sprite(c, silk)
+          c.scale(-1, 1)
+          sprite(c, silk)
+          c.restore()
+        }
         break
       }
       case 'clawline':

@@ -1,5 +1,5 @@
 import { clips } from './clips.ts'
-import { soarDelay, soarBodyFps as bodyFps, type Controller } from './controller.ts'
+import { soarReadyAt, soarDelay, soarBodyFps as bodyFps, type Controller } from './controller.ts'
 
 type Soar = Extract<Controller['cast'], { kind: 'soar' }>
 
@@ -9,12 +9,38 @@ type Soar = Extract<Controller['cast'], { kind: 'soar' }>
 const sample = (elapsed: number, fps: number) => Math.floor(elapsed * fps + 1e-8)
 const threadFps = 30
 
+// Knight.json provides the ordered frames, but omits tk2d loopStart.
+// The first three poses plant the needle. Only the last three share its
+// planted position. Both Antic clips keep playing through Ground Charged.
+function chargeFrame(ids: readonly number[], elapsed: number) {
+  const i = sample(elapsed, bodyFps)
+  return ids[i < 3 ? i : 3 + ((i - 3) % (ids.length - 3))]
+}
+
+export function soarChargeFrame({ age, throwAt, cancelAt }: Soar) {
+  if (age < soarDelay) return 0
+  const end = Math.min(cancelAt, throwAt)
+  if (age >= end) return clips.soarChargeEnd[sample(age - end, bodyFps)] ?? 0
+  // The effect has three blank lead-in frames, then the visible silk.
+  return chargeFrame(clips.soarCharge, age - soarDelay)
+}
+
+// SpriteFlash.FlashingSuperDashHandled and the linear ramps in FlashRoutine.
+export const readyFlash = { amount: 0.7, up: 0.1, hold: 0.01, down: 0.1 }
+export function soarFlash({ age, throwAt, cancelAt }: Soar, reducedMotion = false) {
+  if (age + 1e-8 < soarReadyAt || age >= Math.min(throwAt, cancelAt)) return 0
+  const { amount, up, hold, down } = readyFlash
+  if (reducedMotion) return amount / 2
+  const period = up + hold + down
+  const phase = Math.max(0, age - soarReadyAt) % period
+  return amount * Math.min(1, phase / up, (period - phase) / down)
+}
+
 export function soarBodyFrame({ age, throwAt, cancelAt, hitAt, reelAt, wait }: Soar) {
   const { soarAntic, soarThrow, soarThrowWait, soarJumpAntic, soarLoop } = clips
   if (age >= cancelAt) return clips.soarCancel[sample(age - cancelAt, bodyFps)]
   if (age < soarDelay) return clips.idle[0]
-  if (age < throwAt)
-    return soarAntic[Math.min(sample(age - soarDelay, bodyFps), soarAntic.length - 1)]
+  if (age < throwAt) return chargeFrame(soarAntic, age - soarDelay)
   if (age < hitAt + wait) {
     const i = sample(age - throwAt, bodyFps)
     if (i < soarThrow.length) return soarThrow[i]

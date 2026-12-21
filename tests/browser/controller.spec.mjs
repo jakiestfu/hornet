@@ -235,6 +235,56 @@ test('slashing title letters resumes suspended audio with a clear tink over the 
   expect(gain).toBeLessThanOrEqual(0.65 * 0.56 + 1e-6)
 })
 
+test('a held Silk Soar keeps drawing different cloak silhouettes until the throw', async ({
+  page,
+}) => {
+  // Ignore colour changes and the silk layers. A flashing frozen body must fail.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/tests/browser/fixtures/motion.html')
+  await page.waitForFunction(() => player.grounded)
+  await page.evaluate(() => {
+    const game = document.querySelector('hornet-character')
+    const context = game.shadowRoot.querySelector('canvas').getContext('2d')
+    const draw = context.drawImage.bind(context)
+    // The body is the first draw of the held pose. Ignore the two silk
+    // overlays, which can also come from the renderer's canvas cache.
+    const clear = context.clearRect.bind(context)
+    let first = false
+    context.clearRect = (...args) => {
+      first = true
+      clear(...args)
+    }
+    window.posesWhileHeld = [new Set(), new Set()]
+    context.drawImage = (image, ...args) => {
+      draw(image, ...args)
+      if (!first || player.cast?.kind !== 'soar') return
+      first = false
+      const bucket = posesWhileHeld[Math.floor(player.cast.age) - 1]
+      // Compare the source bitmap or atlas rectangle before any flash tint.
+      bucket?.add(args.length === 2 ? image : args.slice(0, 4).join(','))
+    }
+  })
+  await page.keyboard.down('s')
+  await page.keyboard.down('e')
+  await page.waitForFunction(() => player.cast?.age >= 3, null, { timeout: 7000 })
+  const counts = await page.evaluate(() => posesWhileHeld.map((frames) => frames.size))
+  expect(counts).toEqual([3, 3])
+  expect(await page.evaluate(() => actions.includes('soarThrow'))).toBe(false)
+  await page.evaluate(() => {
+    // Dash Start also plays the hard landing clip. Observe only later audio.
+    document.querySelector('hornet-character').addEventListener('silk-action', ({ detail }) => {
+      if (detail.action === 'soarLaunch') played.length = 0
+    })
+  })
+  await page.keyboard.up('e')
+  await page.keyboard.up('s')
+  await page.waitForFunction(() => actions.includes('soarApex'))
+  expect(await page.evaluate(() => actions.filter((a) => a === 'soarThrow'))).toHaveLength(1)
+  expect(await page.evaluate(() => played.filter((s) => s.key.startsWith('hornet_land_')))).toEqual(
+    [{ key: 'hornet_land_hard_new', pitch: 1, state: 'running' }],
+  )
+})
+
 test('a gamepad cast from below the fold reaches a marked ceiling', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 740 })
   await page.goto('/article.html')

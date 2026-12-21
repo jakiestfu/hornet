@@ -301,8 +301,10 @@ test('one surface recording plays at two landing strengths', () => {
   bank.play = (...args) => heard.push(args)
   bank.action('land', actor())
   bank.action('hardLand', actor())
+  bank.action('soarApex', actor())
   assert.deepEqual(heard, [
     ['hornet_land_moss', 1],
+    ['hornet_land_moss', 2],
     ['hornet_land_moss', 2],
   ])
 })

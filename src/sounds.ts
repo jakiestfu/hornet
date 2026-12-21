@@ -1,5 +1,5 @@
-// Source paths relative to assets/audio. The importer, packer and player use
-// the same list. A compressed build can change the extension without changing IDs.
+// Original filenames from the game exports. Local paths are derived below so
+// a shorter filename or a compressed build never changes the playback ID.
 export const soundFiles = {
   land: 'hornet_land_moss.wav',
   hardLand: 'hornet_land_hard_new.wav',
@@ -13,6 +13,8 @@ export const soundFiles = {
   clawlineHit: 'sword_terrain_temp.wav',
   soarStart: 'hornet_superjump_pt_1_into_position.wav',
   soarCharge: 'hornet_superjump_pt_2_charge_2d.wav',
+  soarReady: 'hornet_superjump_pt_3_charge_ready.wav',
+  soarCloak: 'hornet_dramatic_stance_crazy_cloak_loop.wav',
   soarThrow: 'hornet_superjump_pt_4_throw.wav',
   soarHit: 'hornet_superjump_pt_5_needle_impact_2d.wav',
   soarDistant: 'hornet_superjump_pt_5_needle_impact_2d_distant.wav',
@@ -76,11 +78,46 @@ function mapFiles<K extends string, P, T>(files: Record<K, P>, convert: (value: 
 export const cue = mapFiles(soundFiles, basename)
 export const steps = mapFiles(stepFiles, basename)
 export const voices = mapFiles(soundGroups, (paths) => paths.map(basename))
-const accepted = new Set([
-  ...Object.values(cue),
-  ...Object.values(steps),
-  ...Object.values(voices).flat(),
-])
+// Short, descriptive stems for files on disk and in the bundled sound bank.
+const local = new Map<string, string>()
+const originals = new Map<string, string>()
+function register(key: string, stem: string) {
+  if (originals.has(stem) || local.has(key)) throw Error('Duplicate sound: ' + stem)
+  local.set(key, stem)
+  originals.set(stem, key)
+}
+const names: Partial<Record<keyof typeof cue, string>> = {
+  land: 'land_moss',
+  hardLand: 'land_hard',
+  alternate: 'slash_alt',
+  up: 'slash_up',
+  dive: 'slash_down',
+  crush: 'wall_crush',
+  soarDistant: 'soar_hit_far',
+}
+for (const id of Object.keys(cue) as (keyof typeof cue)[]) {
+  register(cue[id], names[id] ?? id.replace(/[A-Z]/g, (c) => '_' + c.toLowerCase()))
+}
+for (const key of Object.values(steps)) register(key, key)
+const groups = {
+  bind: 'bind_voice',
+  tink: 'tink',
+  hard: 'step',
+  silkSteps: 'silk_step',
+  scramble: 'scramble',
+  attack: 'attack',
+  heavy: 'heavy',
+  grunt: 'grunt',
+  taunt: 'taunt_voice',
+  cloak: 'cloak',
+}
+for (const group of Object.keys(voices) as (keyof typeof voices)[]) {
+  for (const key of voices[group]) {
+    const number = key.match(/\d+$/)![0].padStart(2, '0')
+    register(key, groups[group] + '_' + number)
+  }
+}
+
 export const firstBatch = new Set([
   cue.slash,
   cue.alternate,
@@ -92,6 +129,14 @@ export const firstBatch = new Set([
 ])
 export function soundName(name: string) {
   const suffix = name.match(/\.(wav|mp3|ogg|m4a)$/i)
-  const key = basename(name)
-  return suffix && accepted.has(key) ? key + suffix[0].toLowerCase() : null
+  const stem = basename(name)
+  const key = originals.get(stem) ?? stem
+  return suffix && local.has(key) ? key + suffix[0].toLowerCase() : null
+}
+
+export function localSoundName(name: string) {
+  const source = soundName(name)
+  if (!source) return null
+  const dot = source.lastIndexOf('.')
+  return local.get(source.slice(0, dot))! + source.slice(dot)
 }
