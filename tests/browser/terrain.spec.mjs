@@ -51,7 +51,7 @@ test('the automatic entrance lands at a contrasting footer outside main and can 
   await page.keyboard.down('s')
   await page.keyboard.press('Space')
   await page.waitForFunction(() => m.grounded && m.y === g.world.height)
-  await page.keyboard.press('e')
+  await page.keyboard.down('e')
   await page.waitForFunction(() => m.cast?.kind === 'soar')
   expect(await page.evaluate(() => m.cast.ceiling * g.scale)).toBeCloseTo(980)
 })

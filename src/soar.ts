@@ -1,5 +1,5 @@
 import { clips } from './clips.ts'
-import { throwAt, soarBodyFps as bodyFps, type Controller } from './controller.ts'
+import { soarDelay, soarBodyFps as bodyFps, type Controller } from './controller.ts'
 
 type Soar = Extract<Controller['cast'], { kind: 'soar' }>
 
@@ -9,9 +9,12 @@ type Soar = Extract<Controller['cast'], { kind: 'soar' }>
 const sample = (elapsed: number, fps: number) => Math.floor(elapsed * fps + 1e-8)
 const threadFps = 30
 
-export function soarBodyFrame({ age, hitAt, reelAt, wait }: Soar) {
+export function soarBodyFrame({ age, throwAt, cancelAt, hitAt, reelAt, wait }: Soar) {
   const { soarAntic, soarThrow, soarThrowWait, soarJumpAntic, soarLoop } = clips
-  if (age < throwAt) return soarAntic[Math.min(sample(age, bodyFps), soarAntic.length - 1)]
+  if (age >= cancelAt) return clips.soarCancel[sample(age - cancelAt, bodyFps)]
+  if (age < soarDelay) return clips.idle[0]
+  if (age < throwAt)
+    return soarAntic[Math.min(sample(age - soarDelay, bodyFps), soarAntic.length - 1)]
   if (age < hitAt + wait) {
     const i = sample(age - throwAt, bodyFps)
     if (i < soarThrow.length) return soarThrow[i]
@@ -25,8 +28,9 @@ export function soarBodyFrame({ age, hitAt, reelAt, wait }: Soar) {
   return soarLoop[sample(age - reelAt, bodyFps) % soarLoop.length]
 }
 
-export function soarThreadFrame({ age, reelAt }: Soar) {
+export function soarThreadFrame({ age, throwAt, reelAt }: Soar) {
   const { soarCast, soarTrail } = clips
+  if (age < throwAt) return 0
   const i = sample(age - throwAt, threadFps)
   if (age < reelAt && i < soarCast.length) return soarCast[i]
   const loopAt = Math.min(throwAt + soarCast.length / threadFps, reelAt)

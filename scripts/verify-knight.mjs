@@ -43,6 +43,8 @@ const comparisons = {
   'DownSpikeBounce 2': 'bounce2',
   'Recoil Twirl': 'recoilTwirl',
   'Super Jump Antic': 'soarAntic',
+  'Super Jump Antic Cancel': 'soarCancel',
+  'Super Jump Antic Effect End': 'soarChargeEnd',
   'Super Jump Throw': 'soarThrow',
   'Super Jump Throw Wait': 'soarThrowWait',
   'Super Jump Jump Antic': 'soarJumpAntic',

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Controller, throwAt } from '../src/controller.ts'
+import { Controller } from '../src/controller.ts'
 import { soarBodyFrame, soarThreadFrame } from '../src/soar.ts'
 
 function launch(distance) {
@@ -14,8 +14,10 @@ function launch(distance) {
   m.input('down', true)
   m.input('clawline', true)
   const tick = () => m.tick(world)
-  tick()
+  for (let i = 0; i < 114; i++) tick()
   m.input('clawline', false)
+  tick()
+  assert.equal(m.events.at(-1), 'soarThrow')
   assert.equal(m.cast.kind, 'soar')
   return { m, tick }
 }
@@ -29,10 +31,10 @@ test('the throw and three-frame cloak loop have the same cadence across page hei
       b = far.m.cast
     assert.equal(soarBodyFrame(a), soarBodyFrame(b))
     assert.ok(Number.isInteger(soarBodyFrame(b)))
-    if (a.age >= throwAt) {
+    if (a.age >= a.throwAt) {
       assert.equal(soarThreadFrame(a), soarThreadFrame(b))
       assert.ok(Number.isInteger(soarThreadFrame(b)))
-      if ((Math.round(a.age * 120) - Math.round(throwAt * 120)) % 5 === 0)
+      if ((Math.round(a.age * 120) - Math.round(a.throwAt * 120)) % 5 === 0)
         body.push(soarBodyFrame(a))
     }
     near.tick()
@@ -79,7 +81,7 @@ test('contact can interrupt a short throw, and the launch crouch only plays afte
   }
 })
 
-test('the six startup poses play at 24 fps and holding cannot stall or repeat a cast', () => {
+test('the six startup poses play at 24 fps and a charged cast waits for release', () => {
   const w = { width: 1000, height: 700, platforms: [] }
   const m = Object.assign(new Controller(), {
     x: 500,
@@ -90,17 +92,52 @@ test('the six startup poses play at 24 fps and holding cannot stall or repeat a 
   m.input('down', true)
   m.input('clawline', true)
   m.tick(w)
+  for (let i = 0; i < 18; i++) m.tick(w)
+  assert.equal(m.events.at(-1), 'soarCharge')
   const start = [410, 393, 417, 400, 406, 382]
-  for (let tick = 0; tick < 54; tick++) {
+  for (let tick = 0; tick < 240; tick++) {
     assert.equal(soarBodyFrame(m.cast), start[Math.min(5, Math.floor(tick / 5))])
     assert.ok(!m.events.includes('soarThrow'))
     m.tick(w)
   }
+  assert.equal(m.events.at(-1), 'soarReady')
+  m.input('clawline', false)
+  m.tick(w)
   assert.equal(m.events.at(-1), 'soarThrow')
   for (let i = 0; i < 400; i++) m.tick(w)
   assert.ok(m.grounded)
   assert.deepEqual(
     m.events.filter((e) => e.startsWith('soar')),
-    ['soar', 'soarThrow', 'soarHit', 'soarLaunch', 'soarApex'],
+    ['soar', 'soarCharge', 'soarReady', 'soarThrow', 'soarHit', 'soarLaunch', 'soarApex'],
   )
+})
+
+test('releasing during Start Delay or Ground Charge cancels without launching and permits retry', () => {
+  for (const heldTicks of [1, 17, 19, 65, 113]) {
+    const w = { width: 1000, height: 700, platforms: [] }
+    const m = Object.assign(new Controller(), {
+      x: 500,
+      y: w.height,
+      grounded: true,
+      entering: false,
+    })
+    m.input('down', true)
+    m.input('clawline', true)
+    for (let i = 0; i < heldTicks; i++) m.tick(w)
+    m.input('clawline', false)
+    m.tick(w)
+    if (heldTicks > 18) {
+      assert.equal(soarBodyFrame(m.cast), 417)
+      for (let i = 0; i < 5; i++) m.tick(w)
+      assert.equal(soarBodyFrame(m.cast), 393)
+    }
+    for (let i = 0; i < 12; i++) m.tick(w)
+    assert.equal(m.cast, null)
+    assert.ok(m.grounded && m.canSoar)
+    assert.equal(m.events.includes('soarThrow'), false)
+    assert.equal(m.events.at(-1), 'soarCancel')
+    m.input('clawline', true)
+    m.tick(w)
+    assert.equal(m.cast.kind, 'soar')
+  }
 })

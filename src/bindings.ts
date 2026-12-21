@@ -11,7 +11,7 @@ export const bindings = [
   ['Attack / aim', 'J + direction', 'X / Square + direction'],
   ['Pogo in air', '↓ + J', '↓ + X / Square'],
   ['Clawline', 'E', 'LT or LB / L2 or L1'],
-  ['Silk Soar', '↓ + E', '↓ + LT or LB / L2 or L1'],
+  ['Silk Soar', '↓ + hold E, release', '↓ + hold LT or LB, release'],
   ['Fast Bind', 'B', 'B / Circle'],
   ['Taunt', 'T', 'R3'],
   ['Settings', 'Click Hornet', 'Menu'],

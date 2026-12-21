@@ -21,6 +21,8 @@ const cs =
 const exportsURL =
   'https://raw.githubusercontent.com/Lilya-xing/Hornet/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/'
 const extra = {
+  'game-dump.md':
+    'https://raw.githubusercontent.com/TheNordicOne/Silksong.SilkSoarDash/a7f1ef10c23fd62622de3e2179fa99a318a402eb/notes/game-dump.md',
   'hero_config.hpp':
     'https://raw.githubusercontent.com/1ceseismic/silksong-agent/cbc308ddebded646e044180a5a6d91d19cf39ee1/sim/silksong_sim/src/hero_config.hpp',
   'sprint.md':
@@ -33,11 +35,12 @@ async function read(name) {
   if (!response.ok) throw new Error(name + ' returned ' + response.status)
   return response.text()
 }
-const [source, bounce, config, timeline] = await Promise.all([
+const [source, bounce, config, timeline, superjump] = await Promise.all([
   read('HeroController.cs'),
   read('HeroSlashBounceConfig.cs'),
   read('crest-actions.json').then(JSON.parse),
   read('action-timelines.json').then(JSON.parse),
+  read('game-dump.md'),
 ])
 const {
   hero,
@@ -262,6 +265,44 @@ const down = timeline['crest_hunter_attack_down.webp']
 assert.equal(down.segments.land.count, clips.downLand.length)
 assert.equal(down.segments.recovery.count, clips.downRecovery.length)
 const world = { height: 1000, width: 1600, platforms: [] }
+// The runtime dump includes more than one speed of 150. Only compare the
+// upward Throw Needle velocity, not the later tween for a falling needle.
+function state(name) {
+  const section = superjump.split('### ' + name + '\n')[1]
+  assert.ok(section, 'Missing Superjump state ' + name)
+  return section.split('\n### ')[0]
+}
+const delay = Number(state('Start Delay').match(/time = <literal> = ([\d.]+)/)[1])
+const charge = Number(state('Ground Charge').match(/time = Charge Time = ([\d.]+)/)[1])
+const needle = Number(state('Throw Needle').match(/vector = <literal> = \(0\.00, ([\d.]+)\)/)[1])
+const pull = Number(state('Dash Start').match(/y = Jump Speed = ([\d.]+)/)[1])
+assert.match(state('Ground Charged'), /transition BUTTON UP -> Throw Needle Start/)
+assert.match(state('Ground Charge'), /transition BUTTON UP -> Charge Cancel Ground/)
+const soar = Object.assign(new Controller(), {
+  x: 800,
+  y: world.height,
+  grounded: true,
+  entering: false,
+})
+soar.input('down', true)
+soar.input('clawline', true)
+const events = new Map()
+for (let i = 0; i <= 150; i++) {
+  soar.tick(world)
+  for (const event of soar.events.splice(0)) events.set(event, i * step)
+}
+compare('soar start delay', events.get('soarCharge'), delay)
+compare('soar charge duration', events.get('soarReady') - delay, charge)
+assert.ok(!events.has('soarThrow'))
+soar.input('clawline', false)
+soar.tick(world)
+assert.equal(soar.events.at(-1), 'soarThrow')
+soar.tick(world)
+compare('needle speed', (soar.cast.startY - soar.cast.tip.y) / unit / step, needle)
+for (let i = 0; i < 120 && soar.y === world.height; i++) soar.tick(world)
+const from = soar.y
+soar.tick(world)
+compare('pull speed', (from - soar.y) / unit / step, pull)
 const c = new Controller()
 c.x = 800
 c.y = 500

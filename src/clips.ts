@@ -49,6 +49,8 @@ export const clips = {
   thread: [1054, 1051, 1052, 1059, 1055, 1053, 1058],
   // Knight.json order includes repeated holds in the launch and hard roof clips.
   soarAntic: [410, 393, 417, 400, 406, 382],
+  soarCancel: [417, 393],
+  soarChargeEnd: [402, 0],
   soarThrow: [414, 384, 380, 404, 392],
   soarThrowWait: [407, 375, 416],
   soarJumpAntic: [412, 394, 377, 381, 381],

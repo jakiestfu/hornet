@@ -54,6 +54,8 @@ test('every shipped recording is selected by a playback path', async (t) => {
       'land',
       'hardLand',
       'soar',
+      'soarCharge',
+      'soarReady',
       'soarThrow',
       'soarHit',
       'soarLaunch',

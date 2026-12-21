@@ -6,7 +6,7 @@
 
 Hornet floats onto the center platform when the page loads. Open **Controls** in the header to see the bindings. Try cutting through the title or breaking the illustration. Move with **A** and **D**, jump with **Space**, slash with **J**, dash with **K**, and use **E** for Clawline. Click Hornet for settings. Press **R** or click **Reset** to repair the page and replay her entrance. The controls, bookmarklet and embed dialogs pause the action.
 
-Try dropping through the center platform with **Down + Space**. Once you land, hold **Down** and press **E** to catch the underside with Silk Soar. Move into a clear lane to reach the top of the page. On a touch screen, open **Controls** and choose **Show touch controls**. The **Silk** button serves as **E**.
+Try dropping through the center platform with **Down + Space**. Once you land, hold **Down + E** until Hornet brightens, then release **E** to catch the underside with Silk Soar. Move into a clear lane to reach the top of the page. On a touch screen, open **Controls** and choose **Show touch controls**. The **Silk** button serves as **E**.
 
 ## Bookmarklet
 
@@ -103,7 +103,7 @@ Use it on content you control. The adapter assumes static markup and simple hori
 | Needle slash                   | J, optionally aim up or down                  | X / Square                                        |
 | Pogo                           | Down + J while airborne                       | Down + X / Square in air                          |
 | Clawline                       | E                                             | LT or LB / L2 or L1                               |
-| Silk Soar                      | Hold only Down and press E while grounded     | Down + LT or LB / L2 or L1                        |
+| Silk Soar                      | Hold Down + E, then release E                 | Hold Down + LT or LB, then release LT or LB                        |
 | Fast Bind on ground or in air  | B                                             | B / Circle                                        |
 | Taunt on ground                | T                                             | Click right stick (R3)                            |
 | Settings                       | Click Hornet                                  | Menu / Start                                      |
@@ -120,7 +120,7 @@ hero.vitals = { masks: 2, maxMasks: 5, silk: 9 }
 
 With counters attached, the move requires 9 silk. The charge spends the silk immediately. The `bindBurst` action restores up to 3 masks. Removing the supporting platform before the burst cancels the charge. The host owns damage and refills. See [Fast Bind verification](SOURCES.md#fast-bind) for timing and audio details.
 
-Hold toward an exposed ledge while airborne to catch the lip and vault onto it. Jump during the pull to cancel into a normal jump. Clawline can catch a corner in front of Hornet close to needle height. Press Down and the ability button once on the ground. Silk Soar throws automatically after 450 ms, even if you keep holding the button. Silk Soar catches the closest overhead platform or marked ceiling directly above Hornet. A clear path takes her to the top of the document. The charge and throw sounds stop on contact so the needle impact rings out. Hornet waits for the needle to hit before moving and pauses briefly at the top. For white backgrounds the encyclopedia sets `--silk-thread-filter: brightness(0.26)` on the character to make the supplied silk visible.
+Hold toward an exposed ledge while airborne to catch the lip and vault onto it. Jump during the pull to cancel into a normal jump. Clawline can catch a corner in front of Hornet close to needle height. On the ground, hold Down and the ability button for about a second. Release the ability button when Hornet brightens to throw the needle. Releasing early cancels the charge. Silk Soar catches the closest overhead platform or marked ceiling directly above Hornet. A clear path takes her to the top of the document. The charge and throw sounds stop on contact so the needle impact rings out. Hornet waits for the needle to hit before moving and pauses briefly at the top. For white backgrounds the encyclopedia sets `--silk-thread-filter: brightness(0.26)` on the character to make the supplied silk visible.
 
 Tap dash in midair to roll. For repeated jumps on the same wall, hold toward it. Steering back unlocks control after 100 ms. With neutral input the kick travels farther. Hunter strikes alternate, and a follow-up press shortly before cooldown ends must stay held until it can fire.
 
@@ -177,7 +177,7 @@ pnpm test
 
 Run `pnpm run verify:assembly "$HOME"/Downloads/decompiled-silksong-*/Assembly-CSharp` to check the supplied C# files against the pinned tree and verify impact, camera and rebound bindings offline.
 
-Run `pnpm run verify:controller` to compare the TypeScript parameters, air dash distance, attack cadence and selected animation metadata with the pinned GitHub references. The script reads text and JSON in memory. For offline use pass `/path/to/references` with `HeroController.cs`, `HeroSlashBounceConfig.cs`, `crest-actions.json`, `action-timelines.json`, `hero_config.hpp` and `sprint.md` in that directory. See [the audit](SOURCES.md#controller-audit) for the remaining differences.
+Run `pnpm run verify:controller` to compare the TypeScript parameters, air dash distance, attack cadence and selected animation metadata with the pinned GitHub references. The script reads text and JSON in memory. For offline use pass `/path/to/references` with `HeroController.cs`, `HeroSlashBounceConfig.cs`, `crest-actions.json`, `action-timelines.json`, `hero_config.hpp`, `sprint.md` and `game-dump.md` in that directory. See [the audit](SOURCES.md#controller-audit) for the remaining differences.
 
 The [controller](src/controller.ts) runs separately from the [canvas renderer](src/paint.ts). [Clip IDs](src/clips.ts) select the sprites consumed by [the packer](scripts/pack.mjs). After editing clip IDs, repack before rebuilding. The process leaves the original files untouched.
 

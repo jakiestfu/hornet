@@ -4,7 +4,8 @@ import {
   soarReach,
   fastBind,
   hunter,
-  throwAt,
+  soarDelay,
+  soarReadyAt,
   soarBodyFps,
 } from './controller'
 import { BindParticles } from './bind-particles'
@@ -97,7 +98,7 @@ export class Painter {
           ? null
           : ['walk', 'run', 'sprint', 'dash'].includes(this.last)
             ? 'stop'
-            : ['fall', 'jump', 'glide', 'double', 'bounce', 'soar'].includes(this.last)
+            : ['fall', 'jump', 'glide', 'double', 'bounce'].includes(this.last)
               ? 'land'
               : null
       if (pose === 'run' && this.last === 'attack' && !m.attackDir.y && !m.wallStrike)
@@ -209,8 +210,18 @@ export class Painter {
       case 'soar': {
         const cast = m.cast
         if (cast?.kind !== 'soar') break
+        const end = Math.min(cast.cancelAt, cast.throwAt)
+        // Ground Charged uses FlashingSuperDash. The web brightness is approximate.
+        const ready = cast.age + 1e-8 >= soarReadyAt && cast.age < end
+        if (ready) {
+          c.save()
+          c.filter = 'brightness(1.6)'
+        }
         sprite(c, soarBodyFrame(cast))
-        if (cast.age < throwAt) play('soarCharge', soarBodyFps, undefined, cast.age)
+        if (ready) c.restore()
+        if (cast.age >= end) play('soarChargeEnd', soarBodyFps, undefined, cast.age - end)
+        else if (cast.age >= soarDelay)
+          play('soarCharge', soarBodyFps, undefined, cast.age - soarDelay)
         break
       }
       case 'clawline':
@@ -271,7 +282,7 @@ export class Painter {
       sprite(c, needle)
       c.restore()
     }
-    if (sheet && cast?.kind === 'soar' && cast.age >= throwAt) {
+    if (sheet && cast?.kind === 'soar' && cast.age >= cast.throwAt) {
       const y = cast.tip.y
       const length = Math.max(0, m.y - 50 - y)
       const needleHeight = Math.min(114.5, length)

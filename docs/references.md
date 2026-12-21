@@ -42,7 +42,7 @@ Use the supplied `DefaultHornetAtlases/Knight/atlas0.png` through `atlas3.png` f
 | --- | --- |
 | `pnpm run verify:assembly /path/to/Assembly-CSharp` | Local C# paths and contents against the pinned revision |
 | `pnpm run verify:controller` | C# branches, prefab fields, runtime speeds, exported timings and travel |
-| `node scripts/verify-knight.mjs` | Frame order for 20 sequences, preserving repeated frames |
+| `node scripts/verify-knight.mjs` | Frame order for 22 sequences, preserving repeated frames |
 | `HORNET_ATLASES=/path/to/DefaultHornetAtlases pnpm test` | Source pixels, physics, timing, audio and collisions |
 | `pnpm run test:stress` | 50,000 mixed input sequences |
 

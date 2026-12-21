@@ -78,8 +78,9 @@ test('the page follows the entrance and soar, and the title border supports a po
     player.x = 20
   })
   await page.keyboard.down('s')
-  await page.keyboard.press('e')
-  await page.waitForFunction(() => player.cast?.kind === 'soar')
+  await page.keyboard.down('e')
+  await page.waitForFunction(() => actions.includes('soarReady'))
+  await page.keyboard.up('e')
   await page.keyboard.up('s')
   await page.waitForFunction(() => actions.includes('soarHit') && player.grounded)
   expect(await page.evaluate(() => impacts)).toEqual([0])
@@ -247,7 +248,7 @@ test('a gamepad cast from below the fold reaches a marked ceiling', async ({ pag
     pad.buttons[13].pressed = pad.buttons[4].pressed = true
     return header.getBoundingClientRect().bottom + scrollY
   })
-  await page.waitForFunction(() => player.cast?.kind === 'soar')
+  await page.waitForFunction(() => actions.includes('soarReady'))
   await page.evaluate(() => (pad.buttons[13].pressed = pad.buttons[4].pressed = false))
   await page.waitForFunction(() => window.apex)
   expect(await page.evaluate(() => impacts)).toEqual([bottom])

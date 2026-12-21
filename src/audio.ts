@@ -226,7 +226,14 @@ export class AudioBank {
       this.damageGain = this.tinks = 0
       this.damageLevel = undefined
     }
-    if (e === 'soarHit' || e === 'soar' || e === 'soarApex') this.stopSoar()
+    if (
+      e === 'soarHit' ||
+      e === 'soar' ||
+      e === 'soarReady' ||
+      e === 'soarCancel' ||
+      e === 'soarApex'
+    )
+      this.stopSoar()
     if (!this.enabled) return
     switch (e) {
       case 'bind':
@@ -271,7 +278,7 @@ export class AudioBank {
         if (hard) this.pick('grunt')
         break
       }
-      case 'soar':
+      case 'soarCharge':
         this.soarCues = [
           this.play(cue.soarStart, 1, 0, 0.95 + Math.random() * 0.1),
           this.play(cue.soarCharge),

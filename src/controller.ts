@@ -48,6 +48,9 @@ export type Effect =
   | 'taunt'
   | 'pogo'
   | 'needleHit'
+  | 'soarCharge'
+  | 'soarReady'
+  | 'soarCancel'
   | 'soarThrow'
   | 'soarLaunch'
   | 'soarHit'
@@ -58,9 +61,10 @@ const approach = (v: number, to: number, delta: number) => v + clamp(to - v, -de
 export const radius = 21,
   body = 112
 export const unit = 32
-// Web shortcut. One press always completes the same automatic cast.
+// Superjump FSM: Start Delay, Ground Charge, then wait for button up.
+export const soarDelay = 0.15
+export const soarReadyAt = soarDelay + 0.8
 // The body and roof rates are estimates, see SOURCES.md.
-export const throwAt = 0.45
 export const soarBodyFps = 24
 const needleSpeed = 150 * unit,
   pullSpeed = 33 * unit,
@@ -185,6 +189,8 @@ type Cast =
       startY: number
       tip: Point
       ceiling: number
+      throwAt: number
+      cancelAt: number
       hitAt: number
       reelAt: number
       distant: boolean
@@ -432,15 +438,16 @@ export class Controller {
           ceiling = Math.max(ceiling, underside)
       }
       const startY = this.y - 54
-      const hitAt = throwAt + (startY - ceiling) / needleSpeed
       this.cast = {
         kind: 'soar',
         age: 0,
         startY,
         tip: { x: this.x, y: startY },
         ceiling,
-        hitAt,
-        reelAt: hitAt + impactDelay,
+        throwAt: Infinity,
+        cancelAt: Infinity,
+        hitAt: Infinity,
+        reelAt: Infinity,
         wait: 0,
         distant: this.y - 49.5 - ceiling > 15 * unit,
       }
@@ -512,11 +519,12 @@ export class Controller {
       return
     }
     cast.ceiling *= k
-    if (cast.age < cast.hitAt) {
-      const start = Math.max(throwAt, cast.age)
+    if (cast.age < cast.throwAt) cast.startY = cast.tip.y
+    else if (cast.age < cast.hitAt) {
+      const start = cast.age
       cast.hitAt = start + (cast.tip.y - cast.ceiling) / needleSpeed
       cast.reelAt = cast.hitAt + impactDelay
-      cast.startY = cast.tip.y + needleSpeed * (start - throwAt)
+      cast.startY = cast.tip.y + needleSpeed * (start - cast.throwAt)
     }
   }
   private advanceCast(w: World) {
@@ -555,8 +563,33 @@ export class Controller {
       }
       return
     }
-    cast.tip.y = Math.max(cast.ceiling, cast.startY - needleSpeed * Math.max(0, t - throwAt))
-    if (prev < throwAt && t >= throwAt) this.events.push('soarThrow')
+    if (cast.throwAt === Infinity) {
+      const ready = t + 1e-8 >= soarReadyAt
+      if (cast.cancelAt < Infinity || (!ready && !this.held.has('clawline'))) {
+        if (cast.cancelAt === Infinity) {
+          cast.cancelAt = t
+          this.events.push('soarCancel')
+        }
+        // Start Delay exits immediately. Ground Charge plays two cancel frames.
+        if (cast.cancelAt <= soarDelay || t - cast.cancelAt + 1e-8 >= 2 / soarBodyFps) {
+          this.cast = null
+          this.grounded = true
+          this.canSoar = true
+        }
+        return
+      }
+      if (prev < soarDelay && t >= soarDelay) this.events.push('soarCharge')
+      if (!ready) return
+      if (prev + 1e-8 < soarReadyAt) this.events.push('soarReady')
+      if (this.held.has('clawline')) return
+      // The dump has an animation event but no frame index. Use release as
+      // the throw origin and keep the actual velocity independent of the hold.
+      cast.throwAt = t
+      cast.hitAt = t + (cast.startY - cast.ceiling) / needleSpeed
+      cast.reelAt = cast.hitAt + impactDelay
+      this.events.push('soarThrow')
+    }
+    cast.tip.y = Math.max(cast.ceiling, cast.startY - needleSpeed * (t - cast.throwAt))
     if (prev < cast.hitAt && t >= cast.hitAt) {
       const top = w.viewTop ?? Math.max(0, this.y - (w.viewHeight ?? w.height))
       cast.wait = cast.ceiling < top ? 0.5 : 0
