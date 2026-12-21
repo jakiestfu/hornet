@@ -18,6 +18,7 @@ export const soundFiles = {
   soarThrow: 'hornet_superjump_pt_4_throw.wav',
   soarHit: 'hornet_superjump_pt_5_needle_impact_2d.wav',
   soarDistant: 'hornet_superjump_pt_5_needle_impact_2d_distant.wav',
+  soarRecall: 'hornet_superjump_cancel.wav',
   soarFlight: 'hornet_flying_through_air_fast_loop.wav',
   soarAntic: 'hornet_superjump_pt_6_hornet_jump_antic.wav',
   soarLaunch: 'hornet_superjump_pt_7_hornet_jump_big_2d.wav',

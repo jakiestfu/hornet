@@ -16,6 +16,7 @@ soundFiles.soarCloak,hornet_dramatic_stance_crazy_cloak_loop.wav,,hornet dramati
 soundFiles.soarThrow,hornet_superjump_pt_4_throw.wav,soar_throw.wav,hornet superjump pt 4 throw.wav,
 soundFiles.soarHit,hornet_superjump_pt_5_needle_impact_2d.wav,soar_hit.wav,hornet superjump pt 5 needle impact 2d.wav,
 soundFiles.soarDistant,hornet_superjump_pt_5_needle_impact_2d_distant.wav,soar_hit_far.wav,hornet superjump pt 5 needle impact 2d distant.wav,
+soundFiles.soarRecall,hornet_superjump_cancel.wav,,hornet superjump cancel.wav,
 soundFiles.soarFlight,hornet_flying_through_air_fast_loop.wav,soar_flight.wav,hornet flying through air fast loop.wav,
 soundFiles.soarAntic,hornet_superjump_pt_6_hornet_jump_antic.wav,,hornet superjump pt 6 hornet jump antic.wav,
 soundFiles.soarLaunch,hornet_superjump_pt_7_hornet_jump_big_2d.wav,,hornet superjump pt 7 hornet jump big 2d.wav,

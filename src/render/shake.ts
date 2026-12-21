@@ -34,6 +34,7 @@ export class CameraShake {
       effect === 'letter' ||
       effect === 'bind' ||
       effect === 'bindBurst' ||
+      effect === 'soarCatch' ||
       effect === 'soarHit'
     )
       this.play(profiles.EnemyKillShake)

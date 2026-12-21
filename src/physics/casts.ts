@@ -6,6 +6,8 @@ import {
   soarReach,
   soarDelay,
   soarReadyAt,
+  soarCancelDelay,
+  fixedAverage,
   soarBodyFps,
   impactDelay,
   needleSpeed,
@@ -13,6 +15,7 @@ import {
   pullSpeed,
 } from './motion.ts'
 import { findCorner, clamber, ledge } from './ledge.ts'
+import { clips } from '../animation/clips.ts'
 import { imageSide } from './surfaces.ts'
 
 export function aimSoar(w: World, actor: Point): Cast {
@@ -122,10 +125,7 @@ function advanceNeedle(
     }
     if (prev < soarDelay && t >= soarDelay) events.push('soarCharge')
     if (!ready) return 'waiting'
-    if (prev + 1e-8 < soarReadyAt) events.push('soarReady')
-    if (held) return 'waiting'
-    // The dump has an animation event but no frame index. Use release as
-    // the throw origin and keep the actual velocity independent of the hold.
+    events.push('soarReady')
     cast.throwAt = t
     cast.hitAt = t + (cast.startY - cast.ceiling) / needleSpeed
     cast.reelAt = cast.hitAt + impactDelay
@@ -152,12 +152,35 @@ type Caster = Point & {
   canSoar: boolean
   soarFallAge: number
 }
+// Fall Needle Cancel pulls the needle back while Hornet coasts. Air Cancel
+// then plays Super Jump Loop Cancel before handing off to the updraft exit.
+type Soar = Extract<Cast, { kind: 'soar' }>
+function recallNeedle(actor: Caster, cast: Soar, recall: NonNullable<Soar['recall']>) {
+  const age = cast.age - (recall.caught ?? recall.started)
+  // DecelerateV2 multiplies on state entry and each 20 ms physics step.
+  const v = fixedAverage(cast.age - recall.started, (i) => 0.98 ** (i + 1))
+  const stop = cast.ceiling + soarReach
+  actor.vy = -pullSpeed * v * (recall.caught === undefined ? 1 : 0.98)
+  actor.y = Math.max(stop, actor.y + actor.vy * step)
+  if (recall.caught === undefined) {
+    cast.tip.y = Math.min(actor.y - 49.5, cast.tip.y + needleSpeed * step)
+    if (cast.tip.y >= actor.y - 49.5) {
+      recall.caught = cast.age
+      actor.events.push('soarCatch')
+    }
+  } else if (age + 1e-8 >= clips.soarLoopCancel.length / soarBodyFps) {
+    return 'rebound'
+  }
+  return 'active'
+}
+
 export function advanceCast(
   w: World,
   actor: Caster,
   cast: Cast,
   held: boolean,
-): 'active' | 'end' | 'wall' | 'mantle' {
+  jumpPressed: boolean,
+): 'active' | 'end' | 'wall' | 'mantle' | 'rebound' {
   const prev = cast.age
   cast.age = Math.round((prev + step) * 120) / 120
   const t = cast.age
@@ -179,6 +202,11 @@ export function advanceCast(
     }
     return 'active'
   }
+  if (jumpPressed && !cast.recall && t - cast.reelAt + 1e-8 >= soarCancelDelay) {
+    cast.recall = { started: t }
+    actor.events.push('soarCancel')
+  }
+  if (cast.recall) return recallNeedle(actor, cast, cast.recall)
   const top = w.viewTop ?? Math.max(0, actor.y - (w.viewHeight ?? w.height))
   const phase = advanceNeedle(cast, prev, held, top, actor.events)
   if (phase === 'cancelled') {

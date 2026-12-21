@@ -49,6 +49,7 @@ const comparisons = {
   'Super Jump Throw Wait': 'soarThrowWait',
   'Super Jump Jump Antic': 'soarJumpAntic',
   'Super Jump Loop': 'soarLoop',
+  'Super Jump Loop Cancel': 'soarLoopCancel',
   'Super Jump Hit Roof': 'soarRoof',
   'Super Jump Hit Roof Q': null,
   'Super Jump Fall': 'soarFall',

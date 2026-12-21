@@ -14,6 +14,7 @@ import {
   hunter,
   jumpQueue,
   jumpSpeed,
+  updraftExitSpeed,
   motion,
   anklets,
   apexHold,
@@ -115,6 +116,7 @@ export class Controller {
   wallStrike = false
   soarFallAge = Infinity
   doubleAge = Infinity
+  private bounceSpeed = jumpSpeed
   bounceAge = Infinity
   wallJumpAge = Infinity
   private jumpAge = Infinity
@@ -257,14 +259,18 @@ export class Controller {
     }
     this.impact()
     this.hit = true
-    this.vy = -jumpSpeed
+    this.beginRebound(jumpSpeed)
+    this.events.push('pogo')
+  }
+  private beginRebound(speed: number) {
+    this.bounceSpeed = speed
+    this.vy = -speed
     this.hangAge = -1
     this.vx = 0
     this.attackTime = this.buffer = this.doubleBuffer = 0
     this.bounceAge = this.recoveryAge = 0
     this.jumpHeld = false
     this.recharge()
-    this.events.push('pogo')
   }
   private startCast(w: World, soar: boolean) {
     if (soar) {
@@ -519,7 +525,9 @@ export class Controller {
       }
     }
     if (ability?.kind === 'soar' || ability?.kind === 'clawline') {
-      const result = advanceCast(w, this, ability, this.held.has('clawline'))
+      this.buffer = this.doubleBuffer = 0
+      const result = advanceCast(w, this, ability, this.held.has('clawline'), p.has('jump'))
+      if (result === 'rebound') this.beginRebound(updraftExitSpeed)
       if (result !== 'active') this.ability = null
       if (result === 'mantle') this.startMantle(w, ability.tip, this.face)
       if (result === 'wall') {
@@ -848,7 +856,7 @@ export class Controller {
         : motion.fallCap * unit
     const powered = motion.jumpSteps + 1
     if (this.bounceAge < Infinity && this.vy < 0)
-      this.vy = riseVelocity(this.bounceAge - step, jumpSpeed, powered - motion.bounceStart)
+      this.vy = riseVelocity(this.bounceAge - step, this.bounceSpeed, powered - motion.bounceStart)
     else if (
       this.doubleAge + 1e-8 >= 0.1 &&
       this.doubleAge < Infinity &&

@@ -4,7 +4,6 @@ import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join, sep } from 'node:path'
 import assert from 'node:assert/strict'
-import { readyFlash } from '../src/animation/soar.ts'
 import { reboundNames } from '../src/animation/rebound.ts'
 import { reducedStrength, sampleRate } from '../src/render/shake.ts'
 import { tinkPitch } from '../src/audio/bank.ts'
@@ -89,15 +88,20 @@ assert.match(
   /public void DownspikeBounce\([\s\S]*?ResetAirMoves\(\);[\s\S]*?jump_steps = bounceConfig.JumpSteps;/,
 )
 assert.match(hero, /superJumpFSM\.SendEventSafe\("DO MOVE"\)/)
-const flash = read('SpriteFlash.cs')
-  .split('public FlashHandle FlashingSuperDashHandled()')[1]
-  .split('}')[0]
-const { amount, up, hold, down } = readyFlash
-assert.ok(
-  flash.includes(
-    `Flash(new Color(1f, 1f, 1f), ${amount}f, ${up}f, ${hold}f, ${down}f, 0f, repeating: true)`,
-  ),
+assert.match(
+  hero,
+  /if \(startWithUpdraftExit\)[^}]*useUpdraftExitJumpSpeed = true;[^}]*DownspikeBounce\(harpoonRecoil: false\)/,
 )
+assert.match(hero, /useUpdraftExitJumpSpeed \? JUMP_SPEED_UPDRAFT_EXIT : JUMP_SPEED/)
+const deceleration = read('HutongGames.PlayMaker.Actions/DecelerateV2.cs')
+for (const method of ['OnEnter', 'OnFixedUpdate'])
+  assert.ok(
+    deceleration
+      .split(method + '()')[1]
+      .split('}')[0]
+      .includes('DecelerateSelf();'),
+  )
+assert.ok(deceleration.includes('linearVelocity.y *= deceleration.Value;'))
 assert.match(animation, /Play\("Super Jump Fall"\)/)
 assert.ok(read('CameraTarget.cs').includes('superJumpLookahead = ' + soarLookahead / unit + 'f;'))
 assert.match(read('CameraTarget.cs'), /wallSprintOffset = superJumpDestinationY - y;/)

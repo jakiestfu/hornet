@@ -80,7 +80,7 @@ test('rebound art plays to clip completion beyond the input lockout', () => {
   }
 })
 
-test('charged Silk Soar fires on release and only offscreen hits wait half a second', () => {
+test('charged Silk Soar fires at full charge and only offscreen hits wait half a second', () => {
   for (const viewTop of [0, 800]) {
     const w = { ...world, viewTop }
     const m = Object.assign(new Controller(), {
@@ -91,10 +91,9 @@ test('charged Silk Soar fires on release and only offscreen hits wait half a sec
     })
     m.input('down', true)
     m.input('clawline', true)
-    for (let i = 0; i < 180; i++) m.tick(w)
+    for (let i = 0; i < 114; i++) m.tick(w)
     near(m.cast.tip.y, m.cast.startY)
     assert.equal(m.events.includes('soarThrow'), false)
-    m.input('clawline', false)
     m.tick(w)
     assert.equal(m.events.at(-1), 'soarThrow')
     m.tick(w)

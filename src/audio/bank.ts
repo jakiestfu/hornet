@@ -138,6 +138,13 @@ export class AudioBank extends Playback {
         this.play(cue.clawline)
         this.pick('attack')
         break
+      case 'soarCancel':
+        if (m.cast?.kind === 'soar' && m.cast.recall)
+          this.play(cue.soarRecall, 1, 0, 0.98 + Math.random() * 0.04)
+        break
+      case 'soarCatch':
+        this.pick('grunt')
+        break
       case 'soarApex':
       case 'hardLand':
       case 'land': {

@@ -4,11 +4,13 @@ export const approach = (v: number, to: number, delta: number) => v + clamp(to -
 export const radius = 21,
   body = 112
 export const unit = 32
-// Superjump FSM: Start Delay, Ground Charge, then wait for button up.
+// The web controller throws immediately after Start Delay and Ground Charge.
 export const soarDelay = 0.15
 export const soarReadyAt = soarDelay + 0.8
 // The body and roof rates are estimates, see SOURCES.md.
 export const soarBodyFps = 24
+export const soarCancelDelay = 0.2
+export const updraftExitSpeed = 20 * unit
 export const needleSpeed = 150 * unit,
   pullSpeed = 33 * unit,
   impactDelay = 5 / soarBodyFps

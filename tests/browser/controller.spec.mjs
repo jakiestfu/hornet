@@ -255,35 +255,53 @@ test('a held Silk Soar keeps drawing different cloak silhouettes until the throw
       first = true
       clear(...args)
     }
-    window.posesWhileHeld = [new Set(), new Set()]
+    window.posesWhileHeld = new Set()
     context.drawImage = (image, ...args) => {
       draw(image, ...args)
       if (!first || player.cast?.kind !== 'soar') return
       first = false
-      const bucket = posesWhileHeld[Math.floor(player.cast.age) - 1]
+      if (player.cast.age < 0.3 || player.cast.age >= 0.95) return
       // Compare the source bitmap or atlas rectangle before any flash tint.
-      bucket?.add(args.length === 2 ? image : args.slice(0, 4).join(','))
+      posesWhileHeld.add(args.length === 2 ? image : args.slice(0, 4).join(','))
     }
-  })
-  await page.keyboard.down('s')
-  await page.keyboard.down('e')
-  await page.waitForFunction(() => player.cast?.age >= 3, null, { timeout: 7000 })
-  const counts = await page.evaluate(() => posesWhileHeld.map((frames) => frames.size))
-  expect(counts).toEqual([3, 3])
-  expect(await page.evaluate(() => actions.includes('soarThrow'))).toBe(false)
-  await page.evaluate(() => {
     // Dash Start also plays the hard landing clip. Observe only later audio.
     document.querySelector('hornet-character').addEventListener('silk-action', ({ detail }) => {
       if (detail.action === 'soarLaunch') played.length = 0
     })
   })
+  await page.keyboard.down('s')
+  await page.keyboard.down('e')
+  await page.waitForFunction(() => actions.includes('soarApex'))
+  expect(await page.evaluate(() => posesWhileHeld.size)).toBeGreaterThanOrEqual(2)
   await page.keyboard.up('e')
   await page.keyboard.up('s')
-  await page.waitForFunction(() => actions.includes('soarApex'))
   expect(await page.evaluate(() => actions.filter((a) => a === 'soarThrow'))).toHaveLength(1)
   expect(await page.evaluate(() => played.filter((s) => s.key.startsWith('hornet_land_')))).toEqual(
     [{ key: 'hornet_land_hard_new', pitch: 1, state: 'running' }],
   )
+})
+
+test('jump during a long Silk Soar recalls the needle before roof contact', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 740 })
+  await page.goto('/article.html')
+  await page.waitForFunction(() => player.grounded)
+  await page.evaluate(() => {
+    player.x = 20
+  })
+  await page.keyboard.down('s')
+  await page.keyboard.down('e')
+  await page.waitForFunction(() => player.cast?.age >= player.cast?.reelAt + 0.25)
+  await page.keyboard.press('Space')
+  await page.waitForFunction(() => actions.includes('soarCatch'))
+  await page.waitForFunction(() => !player.cast)
+  expect(await page.evaluate(() => actions.filter((a) => a.startsWith('soar')).slice(-3))).toEqual([
+    'soarLaunch',
+    'soarCancel',
+    'soarCatch',
+  ])
+  expect(await page.evaluate(() => player.extraJump && player.vy < 0)).toBe(true)
+  await page.keyboard.up('e')
+  await page.keyboard.up('s')
 })
 
 test('a gamepad cast from below the fold reaches a marked ceiling', async ({ page }) => {

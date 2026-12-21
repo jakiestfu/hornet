@@ -196,7 +196,7 @@ export function renderList(list: HTMLDListElement, padName: string, light: boole
   row('Slash / aim', buttons('attack'))
   row('Pogo in air', chord('attack'))
   row(labels.clawline, buttons('clawline'))
-  row('Silk Soar', chord('clawline'), 'Hold, then release')
+  row('Silk Soar', chord('clawline'), 'Hold to launch. Jump to flip out.')
   row(labels.bind, buttons('bind'))
   row(labels.taunt, buttons('taunt'))
   row(labels.menu, pad ? buttons('menu') : ['Click Hornet'])

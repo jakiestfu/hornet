@@ -28,6 +28,65 @@ test('the homepage, README and browser extensions share the package description'
   await expect(page.locator('h1')).toHaveText(description + '.')
 })
 
+test('full-page sparks stay behind the site, dim on docs and respect reduced motion', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  for (const url of ['/', '/docs/#embed']) {
+    await page.goto(url)
+    const sky = page.locator('canvas.sparks')
+    await expect(sky).toHaveAttribute('data-speed', '0.5')
+    await expect(sky).toHaveCSS('pointer-events', 'none')
+    await expect(sky).toHaveCSS('opacity', url === '/' ? '1' : '0.24')
+    expect(await sky.boundingBox()).toEqual({ x: 0, y: 0, ...page.viewportSize() })
+    const sample = () =>
+      sky.evaluate((canvas) => {
+        const ctx = canvas.getContext('2d')
+        const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data
+        let sum = 0
+        for (let i = 3; i < data.length; i += 4) sum += data[i]
+        return sum
+      })
+    const first = await sample()
+    expect(first).toBeGreaterThan(0)
+    expect(await sample()).toBe(first)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await expect.poll(sample).not.toBe(first)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+  }
+  await page.goto('/article.html')
+  await expect(page.locator('canvas.sparks')).toHaveCount(0)
+})
+
+test('the spark toggle stays in view and remembers pause without stopping Hornet', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/')
+  const pause = page.getByRole('button', { name: 'Pause background animation' })
+  const resume = page.getByRole('button', { name: 'Resume background animation' })
+  const sample = () => page.locator('canvas.sparks').evaluate((canvas) => canvas.toDataURL())
+  await pause.click()
+  const frozen = await sample()
+  await page.keyboard.down('d')
+  await page.waitForFunction(() => document.querySelector('hornet-character').player.vx > 0)
+  await page.keyboard.up('d')
+  expect((await sample()) === frozen).toBe(true)
+  await page.reload()
+  await expect(resume).toBeVisible()
+  await page.getByRole('link', { name: 'Docs', exact: true }).click()
+  await expect(page).toHaveURL(/\/docs\/$/)
+  await expect(resume).toBeInViewport()
+  const position = await resume.boundingBox()
+  await page.locator('body > footer').scrollIntoViewIfNeeded()
+  expect(await resume.boundingBox()).toEqual(position)
+  await resume.click()
+  const active = await sample()
+  await expect.poll(async () => (await sample()) !== active).toBe(true)
+  await page.reload()
+  await expect(pause).toBeVisible()
+})
+
 test('Hornet floats onto the centered platform without a click, and restarts there', async ({
   page,
 }) => {
@@ -87,10 +146,10 @@ test('Silk Soar latches to the underside from below, then clears the ledge on an
   await page.keyboard.press('Space')
   await page.waitForFunction(() => game.player.grounded && game.player.y === game.world.height)
   await page.keyboard.down('e')
-  await page.waitForFunction(() => game.player.cast?.age >= 1)
+  await page.waitForFunction(() => game.player.cast?.age >= 0.65)
   expect(await page.evaluate(() => tips.length)).toBe(0)
-  await page.keyboard.up('e')
   await page.waitForFunction(() => tips.length === 1, null, { timeout: 2500 })
+  await page.keyboard.up('e')
   await page.keyboard.up('s')
   expect(await page.evaluate(() => tips[0])).toBeCloseTo(ledge.y + ledge.height, 1)
   await page.waitForFunction(() => game.player.grounded)
@@ -255,6 +314,30 @@ test('saved bookmark runs across origins, toggles off and restores original mark
   await expect(page.locator('hornet-character')).toHaveCount(1)
 })
 
+test('the footer mirrors the header blur on the homepage and docs', async ({ page }) => {
+  for (const path of ['/', '/docs/']) {
+    await page.goto(path)
+    const footer = page.locator('body > footer')
+    await footer.scrollIntoViewIfNeeded()
+    await expect(footer).toHaveCSS('border-top-width', '0px')
+    await expect(footer).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    const layers = footer.locator('.nav-blur > div')
+    await expect(layers).toHaveCount(6)
+    const radii = (nodes) => nodes.map((node) => getComputedStyle(node).backdropFilter)
+    expect(await layers.evaluateAll(radii)).toEqual(
+      await page.locator('header .nav-blur > div').evaluateAll(radii),
+    )
+    await expect(layers.first()).toHaveCSS('pointer-events', 'none')
+    // The camera can scroll during the entrance. Read both boxes in the same frame.
+    const { blur, bar } = await footer.evaluate((el) => ({
+      blur: el.querySelector('.nav-blur > div').getBoundingClientRect().toJSON(),
+      bar: el.getBoundingClientRect().toJSON(),
+    }))
+    expect(blur.y).toBeLessThan(bar.y)
+    expect(blur.y + blur.height).toBeCloseTo(bar.y + bar.height, 1)
+  }
+})
+
 test('the fixed navbar blurs the hero as it scrolls underneath', async ({ page }) => {
   await page.goto('/')
   const header = page.locator('header')
@@ -335,20 +418,26 @@ test('desktop, phone and tablet layouts fit the viewport', async ({ page }) => {
     expect(logo.x + logo.width + 8).toBeLessThanOrEqual(docs.x)
     await expect(page.locator('.keys, .hint, .out, #arrow, main kbd')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Controls', exact: true })).toBeVisible()
-    expect((await page.locator('.art').boundingBox()).y).toBeLessThan(header.height)
     const ledge = await page.locator('.start').boundingBox()
-    const buttons = await page.locator('.intro .actions').boundingBox()
-    // In the two-column layout the actions sit beside the landing spot.
+    const buttons = await page.locator('.hero .actions').boundingBox()
     const clearance = await page.evaluate(() => {
       const game = document.querySelector('hornet-character')
       game.refresh()
       return game.scale
     })
+    const toggle = await page.locator('.spark-toggle').boundingBox()
+    const buy = await page.locator('body > footer a:last-child').boundingBox()
+    expect(buy.x + buy.width).toBeLessThan(toggle.x)
+    expect(ledge.width).toBeGreaterThanOrEqual(Math.min(0.45 * width, 620))
     const center = ledge.x + ledge.width / 2
-    expect(buttons.x + buttons.width).toBeLessThanOrEqual(width)
-    expect(buttons.y + buttons.height).toBeLessThan(ledge.y)
-    if (buttons.x + buttons.width > center - 55 * clearance)
-      expect(buttons.y + buttons.height).toBeLessThan(ledge.y - 115 * clearance)
+    expect(center).toBeCloseTo(width / 2, 1)
+    expect(headline.x + headline.width / 2).toBeCloseTo(center, 1)
+    expect(headline.y + headline.height).toBeLessThan(ledge.y - 115 * clearance)
+    expect(buttons.x + buttons.width / 2).toBeCloseTo(center, 1)
+    expect(buttons.y).toBeGreaterThan(ledge.y)
+    expect(buttons.y + buttons.height).toBeLessThan(
+      (await page.locator('body > footer').boundingBox()).y,
+    )
   }
 })
 test('touch controls can launch a jump and a slash after the automatic landing', async ({
@@ -416,21 +505,15 @@ test('a pogo rebounds from the center divider with the tip at its upper edge', a
   )
   await page.keyboard.up('s')
 })
-test('the illustration breaks in the foreground and resets with the page', async ({ page }) => {
+test('the homepage centers the playable character without a separate illustration', async ({
+  page,
+}) => {
   await page.goto('/')
   await page.waitForFunction(() => document.querySelector('hornet-character').player.grounded)
-  const art = page.locator('.art')
-  await page.keyboard.press('j')
-  await page.waitForFunction(() => !document.querySelector('hornet-character').player.attackTime)
-  await expect(art).toHaveCSS('background-image', /silksong.png/)
-  await page.keyboard.down('d')
-  await page.waitForFunction(() => {
-    const game = document.querySelector('hornet-character')
-    return game.player.x * game.scale > innerWidth * 0.7
-  })
-  await page.keyboard.up('d')
-  await page.keyboard.press('j')
-  await expect(art.locator('span[aria-hidden]')).toHaveCSS('clip-path', /^polygon/)
-  await page.keyboard.press('r')
-  await expect(art).toHaveCSS('background-image', /silksong.png/)
+  await expect(page.locator('main img, main [role="img"]')).toHaveCount(0)
+  const ledge = await page.locator('.start').boundingBox()
+  const { width, height } = page.viewportSize()
+  expect(ledge.x + ledge.width / 2).toBeCloseTo(width / 2, 1)
+  expect(Math.abs(ledge.y - height / 2)).toBeLessThan(height * 0.1)
+  await expect(page.locator('main p')).toBeVisible()
 })

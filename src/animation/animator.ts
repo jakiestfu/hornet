@@ -2,7 +2,7 @@ import type { Controller } from '../controller.ts'
 import { apexHold, soarReach, fastBind, hunter } from '../physics/motion.ts'
 import { ReboundPicker, reboundClips, reboundPlaying } from './rebound.ts'
 import { clips } from './clips.ts'
-import { soarBodyFrame, soarChargeFrame, soarFlash } from './soar.ts'
+import { soarBodyFrame, soarChargeFrame } from './soar.ts'
 
 type Clip = keyof typeof clips
 
@@ -17,7 +17,6 @@ type SpriteFrame = {
   body: number
   planted?: boolean
   offsetY?: number
-  flash?: number
   effect?: number
   silk?: number
   mirrorSilk?: boolean
@@ -52,7 +51,7 @@ export class Animator {
   private last = ''
   private changed = 0
   private transition: 'stop' | 'land' | 'slashRun' | null = null
-  sample(m: Controller, t: number, reducedMotion = false): SpriteFrame {
+  sample(m: Controller, t: number): SpriteFrame {
     const action = m.pose
     const pose =
       (action === 'jump' || action === 'fall') && reboundPlaying(this.rebound, m.bounceAge)
@@ -149,7 +148,6 @@ export class Animator {
         if (cast?.kind !== 'soar') throw Error('Soar pose requires a Silk Soar cast')
         return {
           body: soarBodyFrame(cast),
-          flash: soarFlash(cast, reducedMotion),
           silk: soarChargeFrame(cast),
           mirrorSilk: true,
         }

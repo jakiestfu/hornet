@@ -12,7 +12,8 @@ export async function startDemo(
     spawn?: (game: HornetCharacter) => void
   } = {},
 ) {
-  progressiveBlur(document.querySelector('header')!, true)
+  for (const bar of document.querySelectorAll<HTMLElement>('body > header, body > footer'))
+    progressiveBlur(bar, true)
   await customElements.whenDefined('hornet-character')
   const game = document.createElement('hornet-character') as HornetCharacter
   game.size = options.size ?? 1

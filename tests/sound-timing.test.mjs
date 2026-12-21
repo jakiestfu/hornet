@@ -90,7 +90,7 @@ test('Soar stops the throw at impact and uses distinct preparation, launch, flig
   m.input('down', true)
   m.input('clawline', true)
   for (let i = 0; i < 115; i++) tick({ width: 1000, height: 700, viewTop: 250, platforms: [] })
-  assert.equal(time(cue.soarThrow), undefined)
+  assert.equal(time(cue.soarThrow), time(cue.soarReady))
   assert.ok(sounds(cue.soarCharge)[0].stopped)
   assert.ok(Math.abs(time(cue.soarReady) - 0.95) < 1e-6)
   assert.equal(time(cue.soarCloak), time(cue.soarReady))
@@ -100,7 +100,7 @@ test('Soar stops the throw at impact and uses distinct preparation, launch, flig
     tick({ width: 1000, height: 700, viewTop: 250, platforms: [] })
   assert.ok(Math.abs(time(cue.soarStart) - 0.15) < 1e-6)
   assert.equal(time(cue.soarCharge), time(cue.soarStart))
-  assert.ok(Math.abs(time(cue.soarThrow) - 115 / 120) < 1e-6)
+  assert.ok(Math.abs(time(cue.soarThrow) - 114 / 120) < 1e-6)
   assert.equal(time(voices.heavy[0]), time(cue.soarThrow))
   assert.ok(sounds(cue.soarThrow)[0].stopped)
   assert.ok(sounds(cue.soarCloak)[0].stopped)
@@ -111,6 +111,26 @@ test('Soar stops the throw at impact and uses distinct preparation, launch, flig
   assert.equal(time(cue.hardLand), time(cue.soarLaunch))
   assert.ok(sounds(cue.soarFlight)[0].stopped)
   assert.ok(sounds(cue.hardLand)[1].at > time(cue.soarFlight))
+})
+
+test('ascent cancel stops flight immediately and the grunt waits for the needle', (t) => {
+  const { m, tick, sounds, time } = timeline(t)
+  const world = { width: 1000, height: 2400, platforms: [] }
+  m.y = world.height
+  m.input('down', true)
+  m.input('clawline', true)
+  for (let i = 0; i < 300; i++) {
+    tick(world)
+    if (m.cast?.age >= m.cast?.reelAt + 0.25) break
+  }
+  m.input('jump', true)
+  tick(world)
+  assert.ok(sounds(cue.soarFlight)[0].stopped)
+  assert.equal(sounds(cue.soarRecall).length, 1)
+  assert.equal(time(voices.grunt[0]), undefined)
+  for (let i = 0; i < 90 && m.cast; i++) tick(world)
+  assert.ok(time(voices.grunt[0]) > time(cue.soarRecall))
+  assert.equal(sounds(cue.hardLand).length, 1)
 })
 
 test('the individual Bind sounds start on entry and burst on the fast heal tick', (t) => {
@@ -157,7 +177,7 @@ test('cancelling Silk Soar cuts off preparation and never starts a throw or impa
   for (let i = 0; i < 140; i++) tick(w)
   assert.ok(sounds(cue.soarStart)[0].stopped)
   assert.ok(sounds(cue.soarCharge)[0].stopped)
-  for (const key of [cue.soarThrow, cue.soarHit, cue.soarDistant, cue.soarFlight])
+  for (const key of [cue.soarThrow, cue.soarHit, cue.soarDistant, cue.soarFlight, cue.soarRecall])
     assert.equal(time(key), undefined)
 })
 

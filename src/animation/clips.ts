@@ -55,6 +55,7 @@ export const clips = {
   soarThrowWait: [407, 375, 416],
   soarJumpAntic: [412, 394, 377, 381, 381],
   soarLoop: [399, 411, 396],
+  soarLoopCancel: [396, 1072, 345],
   verticalNeedle: [405],
   soarCharge: [0, 0, 0, 383, 378, 398, 376, 408, 401, 385],
   soarCast: [

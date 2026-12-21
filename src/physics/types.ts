@@ -51,6 +51,7 @@ export type Effect =
   | 'soarCharge'
   | 'soarReady'
   | 'soarCancel'
+  | 'soarCatch'
   | 'soarThrow'
   | 'soarLaunch'
   | 'soarHit'
@@ -75,6 +76,7 @@ export type Cast =
       cancelAt: number
       hitAt: number
       reelAt: number
+      recall?: { started: number; caught?: number }
       distant: boolean
       wait: number
     }

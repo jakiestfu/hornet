@@ -236,7 +236,7 @@ export class CharacterRuntime {
     const center = m.y - body / 2
     const cast = m.cast
     const focus =
-      cast?.kind === 'soar' && cast.age >= cast.reelAt
+      cast?.kind === 'soar' && !cast.recall && cast.age >= cast.reelAt
         ? Math.max(
             center - Math.min(soarLookahead, this.element.clientHeight / (3 * s)),
             cast.ceiling + soarReach - body / 2,

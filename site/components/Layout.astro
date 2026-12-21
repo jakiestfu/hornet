@@ -1,4 +1,5 @@
 ---
+import Sparks from './Sparks.astro'
 import Wordmark from './Wordmark.astro'
 import '../../src/ui/frost.css'
 import { description, homepage } from '../../package.json'
@@ -18,7 +19,6 @@ const base = import.meta.env.BASE_URL
     <meta property="og:description" content={summary} />
     <meta property="og:title" content={title} />
     <meta property="og:image" content={homepage + 'demo/silksong.png'} />
-    {!docs && <link rel="preload" as="image" href={base + 'demo/silksong.png'} />}
     <link rel="icon" href={base + 'demo/mask.svg'} />
     <link rel="preload" as="font" href={base + 'demo/fonts/dm-sans.woff2'} type="font/woff2" crossorigin />
     <link rel="stylesheet" href={base + 'demo/home.css'} />
@@ -62,6 +62,7 @@ const base = import.meta.env.BASE_URL
         >
       </nav>
     </header>
+    <Sparks quiet={docs} speed={0.5} />
     <slot />
     <footer data-silk-floor={docs || undefined}>
       <span>Unofficial fan project. Silksong © Team Cherry.</span>

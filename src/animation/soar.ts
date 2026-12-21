@@ -1,5 +1,5 @@
 import { clips } from './clips.ts'
-import { soarReadyAt, soarDelay, soarBodyFps as bodyFps, type Controller } from '../controller.ts'
+import { soarDelay, soarBodyFps as bodyFps, type Controller } from '../controller.ts'
 
 type Soar = Extract<Controller['cast'], { kind: 'soar' }>
 
@@ -11,7 +11,7 @@ const threadFps = 30
 
 // Knight.json provides the ordered frames, but omits tk2d loopStart.
 // The first three poses plant the needle. Only the last three share its
-// planted position. Both Antic clips keep playing through Ground Charged.
+// planted position.
 function chargeFrame(ids: readonly number[], elapsed: number) {
   const i = sample(elapsed, bodyFps)
   return ids[i < 3 ? i : 3 + ((i - 3) % (ids.length - 3))]
@@ -25,19 +25,12 @@ export function soarChargeFrame({ age, throwAt, cancelAt }: Soar) {
   return chargeFrame(clips.soarCharge, age - soarDelay)
 }
 
-// SpriteFlash.FlashingSuperDashHandled and the linear ramps in FlashRoutine.
-export const readyFlash = { amount: 0.7, up: 0.1, hold: 0.01, down: 0.1 }
-export function soarFlash({ age, throwAt, cancelAt }: Soar, reducedMotion = false) {
-  if (age + 1e-8 < soarReadyAt || age >= Math.min(throwAt, cancelAt)) return 0
-  const { amount, up, hold, down } = readyFlash
-  if (reducedMotion) return amount / 2
-  const period = up + hold + down
-  const phase = Math.max(0, age - soarReadyAt) % period
-  return amount * Math.min(1, phase / up, (period - phase) / down)
-}
-
-export function soarBodyFrame({ age, throwAt, cancelAt, hitAt, reelAt, wait }: Soar) {
+export function soarBodyFrame({ age, throwAt, cancelAt, hitAt, reelAt, wait, recall }: Soar) {
   const { soarAntic, soarThrow, soarThrowWait, soarJumpAntic, soarLoop } = clips
+  if (recall?.caught !== undefined) {
+    const i = sample(age - recall.caught, bodyFps)
+    return clips.soarLoopCancel[Math.min(i, clips.soarLoopCancel.length - 1)]
+  }
   if (age >= cancelAt) return clips.soarCancel[sample(age - cancelAt, bodyFps)]
   if (age < soarDelay) return clips.idle[0]
   if (age < throwAt) return chargeFrame(soarAntic, age - soarDelay)

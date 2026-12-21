@@ -14,10 +14,10 @@ export class Painter {
   private readonly animator = new Animator()
 
   private drawAction(c: Ctx, m: Controller, t: number) {
-    const sample = this.animator.sample(m, t, this.reducedMotion.matches)
+    const sample = this.animator.sample(m, t)
     if (sample.offsetY) c.translate(0, sample.offsetY)
     sprite(c, sample.body, sample.planted)
-    const flash = Math.max(sample.flash ?? 0, this.reducedMotion.matches ? 0 : this.particles.flash)
+    const flash = this.reducedMotion.matches ? 0 : this.particles.flash
     if (flash) {
       // The character is the only layer on the cleared canvas at this point.
       // Mix white into its opaque pixels without brightening the silk or page.
@@ -74,7 +74,12 @@ export class Painter {
       sprite(c, needle)
       c.restore()
     }
-    if (sheet && cast?.kind === 'soar' && cast.age >= cast.throwAt) {
+    if (
+      sheet &&
+      cast?.kind === 'soar' &&
+      cast.age >= cast.throwAt &&
+      cast.recall?.caught === undefined
+    ) {
       const y = cast.tip.y
       const length = Math.max(0, m.y - 50 - y)
       const needleHeight = Math.min(114.5, length)

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Controller } from '../src/controller.ts'
-import { soarBodyFrame, soarChargeFrame, soarFlash, soarThreadFrame } from '../src/animation/soar.ts'
+import { soarBodyFrame, soarChargeFrame, soarThreadFrame } from '../src/animation/soar.ts'
 
 function launch(distance) {
   const m = new Controller()
@@ -81,7 +81,7 @@ test('contact can interrupt a short throw, and the launch crouch only plays afte
   }
 })
 
-test('the needle plants once and the cloak and silk keep moving through a long hold', () => {
+test('the needle plants once and the cloak and silk keep moving until automatic release', () => {
   const w = { width: 1000, height: 700, platforms: [] }
   const m = Object.assign(new Controller(), {
     x: 500,
@@ -97,7 +97,7 @@ test('the needle plants once and the cloak and silk keep moving through a long h
   const start = [410, 393, 417]
   const planted = [400, 406, 382]
   const silk = [383, 378, 398, 376, 408, 401, 385]
-  for (let tick = 0; tick < 600; tick++) {
+  for (let tick = 0; tick < 96; tick++) {
     const frame = Math.floor(tick / 5)
     assert.equal(soarBodyFrame(m.cast), frame < 3 ? start[frame] : planted[(frame - 3) % 3])
     assert.equal(soarChargeFrame(m.cast), frame < 3 ? 0 : silk[(frame - 3) % 7])
@@ -105,13 +105,9 @@ test('the needle plants once and the cloak and silk keep moving through a long h
     assert.ok(!m.events.includes('soarThrow'))
     m.tick(w)
   }
-  assert.equal(m.events.at(-1), 'soarReady')
-  m.input('clawline', false)
-  m.tick(w)
   assert.equal(m.events.at(-1), 'soarThrow')
   assert.equal(soarBodyFrame(m.cast), 414)
   assert.equal(soarChargeFrame(m.cast), 402)
-  assert.equal(soarFlash(m.cast), 0)
   for (let i = 0; i < 400; i++) m.tick(w)
   assert.ok(m.grounded)
   assert.deepEqual(
@@ -150,21 +146,33 @@ test('releasing during Start Delay or Ground Charge cancels without launching an
   }
 })
 
-test('the ready flash repeats only during the charged hold and respects reduced motion', () => {
-  const flash = (age, reduced = false) =>
-    soarFlash({ age, throwAt: 3, cancelAt: Infinity }, reduced)
-  for (const [time, expected] of [
-    [0.4, 0],
-    [0.95, 0],
-    [1, 0.35],
-    [1.05, 0.7],
-    [1.06, 0.7],
-    [1.11, 0.35],
-    [1.16, 0],
-    [1.26, 0.7],
-    [3, 0],
-  ])
-    assert.ok(Math.abs(flash(time) - expected) < 1e-6)
-  assert.equal(flash(1.05, true), flash(1.16, true))
-  assert.equal(flash(3, true), 0)
+test('only a fresh jump after the launch lock recalls the needle and somersaults', () => {
+  const { m, tick } = launch(3000)
+  while (m.cast.age < m.cast.reelAt + 0.18) tick()
+  m.input('jump', true)
+  for (let i = 0; i < 12; i++) tick()
+  assert.equal(m.cast.recall, undefined)
+  m.input('jump', false)
+  m.input('down', false)
+  tick()
+  const tip = m.cast.tip.y
+  m.input('jump', true)
+  tick()
+  assert.equal(m.cast.tip.y, tip + 40)
+  assert.ok(m.vy < 0 && m.vy > -33 * 32)
+  const frames = new Set()
+  for (let i = 0; i < 100 && m.cast; i++) {
+    if (m.cast.recall.caught !== undefined) frames.add(soarBodyFrame(m.cast))
+    tick()
+  }
+  assert.deepEqual([...frames], [396, 1072, 345])
+  assert.equal(m.cast, null)
+  assert.equal(m.vy, -20 * 32)
+  assert.ok(m.canDash && m.extraJump)
+  assert.deepEqual(m.events.slice(-3), ['soarLaunch', 'soarCancel', 'soarCatch'])
+  m.input('jump', false)
+  tick()
+  m.input('jump', true)
+  tick()
+  assert.ok(m.events.includes('double'))
 })

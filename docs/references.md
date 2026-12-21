@@ -34,6 +34,7 @@ Use the supplied `DefaultHornetAtlases/Knight/atlas0.png` through `atlas3.png` f
 - [Action timelines](https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/action-timelines.json) · [Clawline](https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/harpoon-timeline.json) · [jump timelines](https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/jump-timelines.json) · [clip export](https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/tools/build_pet_sprites.py) · [phased moves](https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/tools/build_phased_moves.py)
 - [Bind ground reference](https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/crest_hunter_bind_ground.webp) · [Bind air reference](https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/crest_hunter_bind_air.webp) · [comparison script](../scripts/verify-bind.mjs)
 - [Data tables](https://github.com/jakobhellermann/silksong-data-dump/tree/wip/out) · [GoDump](https://github.com/asd9176506911298/Silksong-GoDump) · [GameObjectDump](https://github.com/syyePhenomenol/Silksong.GameObjectDump) · [scene dumper](https://github.com/zerounit-dev/silksong-scene-dumper). These are leads for further extraction. The missing Unity assets include exact hit polygons, some clip rates and camera curves.
+- [Site spark sources and emitter settings](../SOURCES.md#site-sparks) · [Title screen footage](https://www.youtube.com/watch?v=MPceeYAVZwE)
 - [Team Cherry](https://www.teamcherry.com.au/) is the page used for the [README capture](hornet.png). See the [guide](https://jakiestfu.github.io/hornet/docs/) for browser integration and library links.
 
 ## Repeat the checks
@@ -42,7 +43,7 @@ Use the supplied `DefaultHornetAtlases/Knight/atlas0.png` through `atlas3.png` f
 | --- | --- |
 | `pnpm run verify:assembly /path/to/Assembly-CSharp` | Local C# paths and contents against the pinned revision |
 | `pnpm run verify:controller` | C# branches, prefab fields, runtime speeds, exported timings and travel |
-| `node scripts/verify-knight.mjs` | Frame order for 22 sequences, preserving repeated frames |
+| `node scripts/verify-knight.mjs` | Frame order for 23 sequences, preserving repeated frames |
 | `HORNET_ATLASES=/path/to/DefaultHornetAtlases pnpm test` | Source pixels, physics, timing, audio and collisions |
 | `pnpm run test:stress` | 50,000 mixed input sequences |
 

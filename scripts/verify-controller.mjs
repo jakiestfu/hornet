@@ -14,6 +14,7 @@ import {
   unit,
   fastBind,
 } from '../src/controller.ts'
+import { soarCancelDelay, updraftExitSpeed } from '../src/physics/motion.ts'
 import { clips } from '../src/animation/clips.ts'
 
 const cs =
@@ -118,6 +119,7 @@ for (const [label, speed] of [
   compare('sprint ' + label, speed, Math.abs(Number(row.split('|')[2])))
 }
 for (const [field, value] of Object.entries({
+  JUMP_SPEED_UPDRAFT_EXIT: updraftExitSpeed / unit,
   SHUTTLECOCK_SPEED: m.sprintJump,
   WJLOCK_CHAIN_STEPS: m.chainSteps,
   DOWNSPIKE_ANTIC_DECELERATION: hunter.anticDamping,
@@ -192,7 +194,8 @@ for (const [group, table] of Object.entries({
 })) {
   assert.deepEqual(
     soundGroups[group],
-    config.tables[table].clips.map(([, file]) => file),
+    // The supplied g20 recording is byte-identical to g10.
+    config.tables[table].clips.map(([, file]) => file).filter((file) => file !== 'g20.wav'),
     table,
   )
 }
@@ -293,22 +296,37 @@ const soar = Object.assign(new Controller(), {
 soar.input('down', true)
 soar.input('clawline', true)
 const events = new Map()
-for (let i = 0; i <= 150; i++) {
+for (let i = 0; i <= 150 && !events.has('soarThrow'); i++) {
   soar.tick(world)
   for (const event of soar.events.splice(0)) events.set(event, i * step)
 }
 compare('soar start delay', events.get('soarCharge'), delay)
 compare('soar charge duration', events.get('soarReady') - delay, charge)
-assert.ok(!events.has('soarThrow'))
-soar.input('clawline', false)
-soar.tick(world)
-assert.equal(soar.events.at(-1), 'soarThrow')
+// The web control skips the original charged hold.
+compare('auto-release', events.get('soarThrow'), delay + charge)
 soar.tick(world)
 compare('needle speed', (soar.cast.startY - soar.cast.tip.y) / unit / step, needle)
 for (let i = 0; i < 120 && soar.y === world.height; i++) soar.tick(world)
 const from = soar.y
 soar.tick(world)
 compare('pull speed', (from - soar.y) / unit / step, pull)
+const lock = Number(state('Dashing').match(/time = Cancelable Time = ([\d.]+)/)[1])
+compare('ascent jump lock', soarCancelDelay, lock)
+assert.match(
+  state('Cancelable'),
+  /ListenForJump\s+eventTarget = .*\s+wasPressed = event:NORM CANCEL/,
+)
+assert.match(state('Air Cancel'), /clipName = <literal> = Super Jump Loop Cancel/)
+const recall = state('Fall Needle Cancel')
+assert.ok(recall.includes('audioClip = <literal> = ' + soundFiles.soarRecall.slice(0, -4) + ' '))
+const recallSpeed = Number(recall.match(/speed = <literal> = ([\d.]+)/)[1])
+const damping = Number(recall.match(/deceleration = <literal> = ([\d.]+)/)[1])
+for (let i = 0; i < Math.ceil(lock / step); i++) soar.tick(world)
+const tip = soar.cast.tip.y
+soar.input('jump', true)
+soar.tick(world)
+compare('return speed', (soar.cast.tip.y - tip) / unit / step, recallSpeed)
+compare('cancel damping', -soar.vy / unit, pull * damping)
 const c = new Controller()
 c.x = 800
 c.y = 500

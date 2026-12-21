@@ -30,7 +30,11 @@
   inset: 0 0 -42%;
 }
 .nav-blur > div {
-  mask-image: linear-gradient(to top, transparent var(--start), black calc(var(--start) + 21%));
+  mask-image: linear-gradient(
+    var(--blur-direction, to top),
+    transparent var(--start),
+    black calc(var(--start) + 21%)
+  );
 }
 .frost .blur-stack > div {
   border-radius: 43px;
