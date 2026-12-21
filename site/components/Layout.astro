@@ -46,7 +46,7 @@ const base = import.meta.env.BASE_URL
       </symbol>
     </svg>
 
-    <header>
+    <header data-silk-protect>
       <a class="brand" href={base}><Wordmark /></a>
       <nav aria-label="Main">
         <a href={base + "docs/"} aria-current={docs ? "page" : undefined}>Docs</a>
@@ -64,11 +64,12 @@ const base = import.meta.env.BASE_URL
     </header>
     <Sparks quiet={docs} speed={0.5} />
     <slot />
-    <footer data-silk-floor={docs || undefined}>
+    <footer>
       <span>Unofficial fan project. Silksong © Team Cherry.</span>
       <a href="https://www.teamcherry.com.au/">Team Cherry</a>
       <a href="https://store.steampowered.com/app/1030300/Hollow_Knight_Silksong/">Buy Silksong</a>
     </footer>
+    <div data-silk-floor aria-hidden="true"></div>
     <div id="touch" hidden>
       <button data-action="left" aria-label="Left">←</button
       ><button data-action="right" aria-label="Right">→</button>

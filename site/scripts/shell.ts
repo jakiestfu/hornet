@@ -17,7 +17,8 @@ export async function startDemo(
   await customElements.whenDefined('hornet-character')
   const game = document.createElement('hornet-character') as HornetCharacter
   game.size = options.size ?? 1
-  game.setAttribute('playground', 'main')
+  // Main and the footer share one hit test and one reset on both site pages.
+  game.setAttribute('playground', 'body')
   document.body.append(game)
   options.spawn?.(game)
   bindReset(

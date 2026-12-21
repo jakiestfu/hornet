@@ -115,6 +115,69 @@ test('Hornet floats onto the centered platform without a click, and restarts the
   expect(await state()).toEqual(landed)
 })
 
+test('dropping through the landing platform reaches the bottom of the page, including the footer', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.waitForFunction(() => document.querySelector('hornet-character').player.grounded)
+  await page.keyboard.down('s')
+  await page.keyboard.press('Space')
+  await page.waitForFunction(() => {
+    const game = document.querySelector('hornet-character')
+    return game.player.grounded && game.player.y === game.world.height
+  })
+  await page.keyboard.up('s')
+  const feet = () =>
+    page.evaluate(() => {
+      const game = document.querySelector('hornet-character')
+      return game.player.y * game.scale - scrollY
+    })
+  expect(await feet()).toBeCloseTo(page.viewportSize().height, 1)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect.poll(feet).toBeCloseTo(844, 1)
+})
+
+test('the footer credit and link text break and reset on both site pages', async ({ page }) => {
+  for (const path of ['/', '/docs/']) {
+    await page.goto(path)
+    await page.waitForFunction(() => document.querySelector('hornet-character').player.grounded)
+    const footer = page.locator('body > footer')
+    await footer.scrollIntoViewIfNeeded()
+    const credit = footer.locator(':scope > span')
+    const link = footer.locator('a:last-child')
+    // Glyph spans can round individual advances to a fraction of a CSS pixel.
+    const width = (el) => el.offsetWidth
+    const originalWidth = await link.evaluate(width)
+    for (const target of [credit, link]) {
+      await target.evaluate((el) => {
+        const game = document.querySelector('hornet-character')
+        game.shake.mode = 'off'
+        const r = el.getBoundingClientRect()
+        Object.assign(game.player, {
+          x: (r.left + r.width / 2) / game.scale - 53,
+          y: game.world.height,
+          face: 1,
+          grounded: true,
+        })
+      })
+      await expect(target).toBeInViewport()
+      await page.keyboard.press('j')
+      await expect(target.locator('span[style*="visibility: hidden"]').first()).toBeAttached()
+      await page.waitForFunction(
+        () => document.querySelector('hornet-character').player.attackCooldown <= 0,
+      )
+    }
+    expect(await link.evaluate(width)).toBe(originalWidth)
+    await page.keyboard.press('r')
+    await expect(footer.locator('span[style*="visibility: hidden"]')).toHaveCount(0)
+    await expect(footer.getByRole('link', { name: 'Buy Silksong' })).toHaveAttribute(
+      'href',
+      /store\.steampowered\.com/,
+    )
+    await expect(page.locator('header nav a:first-child span')).toHaveCount(0)
+  }
+})
+
 test('Silk Soar latches to the underside from below, then clears the ledge on an open path', async ({
   page,
 }) => {

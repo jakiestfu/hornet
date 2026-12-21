@@ -163,7 +163,6 @@ nav a,
 .actions,
 .btn,
 footer,
-footer a,
 [data-copy],
 .eyebrow {
   display: flex;
@@ -195,8 +194,7 @@ nav {
   font-weight: 550;
   font-size: 15px;
 }
-nav a,
-footer a {
+nav a {
   gap: 5px;
 }
 nav button,
@@ -361,11 +359,6 @@ kbd {
   background: #272228;
   border-radius: 5px;
 }
-.ground {
-  position: absolute;
-  bottom: 0;
-  width: 100%;
-}
 footer {
   position: relative;
   padding-right: max(var(--gutter), 62px);
@@ -378,7 +371,7 @@ footer > .nav-blur {
   inset: -42% 0 0;
   --blur-direction: to bottom;
 }
-footer span {
+footer > span {
   margin-right: auto;
 }
 @media (max-width: 1050px) {
@@ -451,10 +444,9 @@ footer span {
     gap: 8px;
   }
   footer a {
-    gap: 1px;
     white-space: nowrap;
   }
-  footer span {
+  footer > span {
     max-width: 60%;
   }
   .guide {
