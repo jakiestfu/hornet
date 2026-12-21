@@ -1,4 +1,4 @@
-import type { HornetCharacter } from '../src/hornet'
+import type { HornetCharacter } from '../../src/hornet'
 import { bindReset } from './reset'
 
 const game = document.querySelector<HornetCharacter>('hornet-character')!

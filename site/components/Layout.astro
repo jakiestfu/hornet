@@ -1,0 +1,80 @@
+---
+import Wordmark from './Wordmark.astro'
+import '../../src/ui/frost.css'
+import { description, homepage } from '../../package.json'
+const { docs = false } = Astro.props
+const title = docs ? 'Documentation | hornet.ts' : 'hornet.ts | ' + description
+const summary = docs ? 'Use the bookmarklet, embed Hornet on your site, and try the controls.' : description
+const base = import.meta.env.BASE_URL
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#100d11" />
+    <title>{title}</title>
+    <meta name="description" content={summary} />
+    <meta property="og:description" content={summary} />
+    <meta property="og:title" content={title} />
+    <meta property="og:image" content={homepage + 'demo/silksong.png'} />
+    {!docs && <link rel="preload" as="image" href={base + 'demo/silksong.png'} />}
+    <link rel="icon" href={base + 'demo/mask.svg'} />
+    <link rel="preload" as="font" href={base + 'demo/fonts/dm-sans.woff2'} type="font/woff2" crossorigin />
+    <link rel="stylesheet" href={base + 'demo/home.css'} />
+    <script is:inline defer src={base + 'dist/hornet.js'}></script>
+  </head>
+  <body id="top" class:list={{ docs }}>
+    <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="github" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          stroke="none"
+          d="M12 .7a11.5 11.5 0 0 0-3.64 22.42c.58.1.79-.25.79-.56v-2.14c-3.2.7-3.87-1.35-3.87-1.35-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.95.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.58.24 2.75.12 3.04.74.81 1.18 1.83 1.18 3.09 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.07.78 2.15v3.13c0 .31.21.67.8.55A11.5 11.5 0 0 0 12 .7Z"
+        />
+      </symbol>
+      <symbol id="mark" viewBox="0 0 24 24"><path d="M5 3h14v18l-7-5-7 5z" /></symbol>
+      <symbol id="pad" viewBox="0 0 24 24">
+        <path
+          d="M7 5h10q3.5 0 4.4 5l1.1 7q0 5-6-1h-9q-6 6-6 1l1.1-7Q3.5 5 7 5zM5.5 10.5h5m-2.5-2.5v5M15.5 11.5h.1m2.4-2.4h.1"
+        />
+      </symbol>
+      <symbol id="cross" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19" /></symbol>
+      <symbol id="copy" viewBox="0 0 24 24">
+        <rect x="8" y="8" width="13" height="13" rx="2" />
+        <path d="M15 5V3H3v12h2" />
+      </symbol>
+    </svg>
+
+    <header>
+      <a class="brand" href={base}><Wordmark /></a>
+      <nav aria-label="Main">
+        <a href={base + "docs/"} aria-current={docs ? "page" : undefined}>Docs</a>
+        <button data-dialog="moves" aria-haspopup="dialog">
+          <svg aria-hidden="true"><use href="#pad" /></svg>Controls
+        </button>
+        <button id="reset" aria-label="Reset page" title="Reset page (R)">
+          <svg viewBox="0 0 24 24"><path d="M3.5 10a8.5 8.5 0 1 1 .6 6M3 4v6h6" /></svg
+          ><span>Reset</span>
+        </button>
+        <a class="repo" aria-label="GitHub" href="https://github.com/jakiestfu/hornet"
+          ><svg><use href="#github" /></svg><span>GitHub</span></a
+        >
+      </nav>
+    </header>
+    <slot />
+    <footer data-silk-floor={docs || undefined}>
+      <span>Unofficial fan project. Silksong © Team Cherry.</span>
+      <a href="https://www.teamcherry.com.au/">Team Cherry</a>
+      <a href="https://store.steampowered.com/app/1030300/Hollow_Knight_Silksong/">Buy Silksong</a>
+    </footer>
+    <div id="touch" hidden>
+      <button data-action="left" aria-label="Left">←</button
+      ><button data-action="right" aria-label="Right">→</button>
+      <button data-action="down" aria-label="Down">↓</button
+      ><button data-action="clawline">Silk</button><button data-action="jump">Jump</button
+      ><button data-action="attack">Slash</button>
+    </div>
+    <div id="notice" role="status"></div>
+  </body>
+</html>

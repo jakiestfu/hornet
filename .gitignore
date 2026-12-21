@@ -7,3 +7,5 @@ playwright-report/
 *.tgz
 
 dist/
+
+.astro/

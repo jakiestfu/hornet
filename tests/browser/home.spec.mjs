@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 
+const { description, version } = JSON.parse(await readFile('package.json', 'utf8'))
+
 // These scenarios drive keyboard input. Keep live hardware from steering the actor.
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() =>
@@ -11,7 +13,6 @@ test.beforeEach(async ({ page }) => {
 test('the homepage, README and browser extensions share the package description', async ({
   page,
 }) => {
-  const { description } = JSON.parse(await readFile('package.json', 'utf8'))
   expect(await readFile('README.md', 'utf8')).toContain(description)
   for (const browser of ['chromium', 'firefox']) {
     const manifest = JSON.parse(await readFile(`dist/extension/${browser}/manifest.json`, 'utf8'))
@@ -259,7 +260,7 @@ test('the fixed navbar blurs the hero as it scrolls underneath', async ({ page }
   const header = page.locator('header')
   await expect(header).toHaveCSS('position', 'fixed')
   await expect(header).toHaveCSS('border-bottom-width', '0px')
-  await expect(header.locator('.brand')).toHaveText('hornet.ts')
+  await expect(header.locator('.brand')).toHaveText('hornet.ts v' + version)
   await expect(header.locator('img')).toHaveCount(0)
   const layers = header.locator('.nav-blur > div')
   await expect(layers).toHaveCount(6)
@@ -291,7 +292,7 @@ test('settings keep the six blur levels with the tint disabled', async ({ page }
     game.panel.open()
   })
   const surface = page.locator('hornet-character #surface')
-  await expect(surface.locator('#title')).toHaveText('hornet.ts')
+  await expect(surface.locator('#title')).toHaveText('hornet.ts v' + version)
   const glass = surface.locator('.blur-stack > div')
   await expect(glass).toHaveCount(6)
   expect(await surface.evaluate((el) => getComputedStyle(el, '::before').backgroundColor)).toBe(
@@ -329,6 +330,9 @@ test('desktop, phone and tablet layouts fit the viewport', async ({ page }) => {
     expect(headline.width).toBeLessThan(width)
     const header = await page.locator('header').boundingBox()
     expect(headline.y).toBeGreaterThan(header.height)
+    const logo = await page.locator('.brand small').boundingBox()
+    const docs = await page.getByRole('link', { name: 'Docs', exact: true }).boundingBox()
+    expect(logo.x + logo.width + 8).toBeLessThanOrEqual(docs.x)
     await expect(page.locator('.keys, .hint, .out, #arrow, main kbd')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Controls', exact: true })).toBeVisible()
     expect((await page.locator('.art').boundingBox()).y).toBeLessThan(header.height)

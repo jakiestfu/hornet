@@ -8,8 +8,8 @@ Destroy websites as Hornet.
 
 Drag the red **hornet.ts** button from the install page to your bookmarks bar. Click the bookmark on another site to play. Click again to restore the page.
 
-[Controls](https://jakiestfu.github.io/hornet/#moves) · [Movement tips](GUIDE.md#controls)
+[Controls](https://jakiestfu.github.io/hornet/#moves) · [Movement tips](https://jakiestfu.github.io/hornet/docs/#controls)
 
-[Run locally](GUIDE.md#development) · [Embed on your site](GUIDE.md#embed) · [Browser extension](GUIDE.md#browser-extension) · [Sources](docs/references.md)
+[Run locally](https://jakiestfu.github.io/hornet/docs/#development) · [Embed on your site](https://jakiestfu.github.io/hornet/docs/#embed) · [Browser extension](https://jakiestfu.github.io/hornet/docs/#browser-extension) · [Sources](docs/references.md)
 
 Unofficial fan project. [MIT](LICENSE) covers the code. Silksong characters, artwork, and audio © Team Cherry.

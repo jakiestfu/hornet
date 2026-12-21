@@ -77,8 +77,6 @@ await build({
   outfile: forNpm ? 'dist/npm/hornet.js' : 'dist/hornet.js',
 })
 if (!forNpm) {
-  await build({ entryPoints: ['demo/home.ts'], bundle: true, outfile: 'dist/home.js' })
-  await build({ entryPoints: ['demo/article.ts'], bundle: true, outfile: 'dist/article.js' })
   const content = await build({ ...options, entryPoints: ['extension/content.ts'], write: false })
   const shared = {
     'hornet.js': content.outputFiles[0].contents,

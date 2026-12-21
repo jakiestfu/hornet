@@ -1,0 +1,217 @@
+body.docs {
+  height: auto;
+  overflow: visible;
+  background: radial-gradient(ellipse 47% 350px at 79% 128px, #39151d91, transparent), var(--ink);
+}
+.docs header {
+  z-index: 3;
+}
+.docs nav a[aria-current] {
+  color: #ff9098;
+}
+.docs main {
+  width: min(100% - 2 * var(--gutter), 1080px);
+  margin: auto;
+  padding: var(--head) 0 18vh;
+}
+.docs-intro {
+  position: relative;
+  padding: clamp(42px, 7vh, 80px) 0 32px;
+  border-bottom: 1px solid #957465;
+}
+.docs-intro .eyebrow {
+  display: flex;
+}
+.docs h1 {
+  font:
+    400 clamp(50px, 7.2vw, 96px) / 1.04 Georgia,
+    serif;
+  letter-spacing: -0.055em;
+  margin: 0.18em 0 0 -0.035em;
+}
+.landing {
+  position: absolute;
+  inset: auto 4% -2px auto;
+  width: 22%;
+  color: #edc498;
+  z-index: 1;
+}
+.landing .start {
+  width: 100%;
+}
+.reading {
+  margin-top: 60px;
+  display: grid;
+  grid-template-columns: 22% minmax(0, 1fr);
+  gap: 7%;
+  align-items: start;
+}
+.reading aside {
+  position: sticky;
+  top: calc(var(--head) + 32px);
+  max-height: calc(100dvh - var(--head) - 55px);
+  overflow: auto;
+}
+.reading aside strong {
+  display: block;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  margin: 6px 0 20px;
+}
+.chapters a {
+  display: block;
+  padding: 8px 16px;
+  border-left: 1px solid var(--line);
+  color: #c2b4b8;
+  font-size: 15px;
+}
+.chapters a:hover {
+  color: var(--paper);
+}
+.chapters [aria-current] {
+  color: #ff9199;
+  border-left: 2px solid var(--accent);
+  padding-left: 15px;
+}
+.reading select {
+  display: none;
+}
+.reading article {
+  color: #d8cdd0;
+  font-size: clamp(16px, 1.38vw, 18px);
+  line-height: 1.72;
+  max-width: 42em;
+  overflow-wrap: anywhere;
+}
+.reading h2,
+.reading h3 {
+  color: var(--paper);
+  scroll-margin-top: calc(var(--head) + min(138px, 16dvh));
+  letter-spacing: -0.032em;
+}
+.reading h2 {
+  font:
+    400 clamp(33px, 3.4vw, 46px) / 1.14 Georgia,
+    serif;
+  margin: 1.45em 0 0.55em;
+  padding-top: 1.08em;
+  border-top: 1px solid var(--line);
+}
+.reading h2:first-child {
+  margin-top: 0;
+  border-top: 0;
+  padding-top: 0;
+}
+.reading h3 {
+  font-size: 1.35em;
+  font-weight: 620;
+  margin: 1.8em 0 0.65em;
+}
+.reading p {
+  margin: 0 0 1em;
+}
+.reading article a,
+.text-action {
+  text-align: left;
+  color: #ff979d;
+  text-decoration: underline;
+  text-decoration-color: #ff979d55;
+  text-underline-offset: 0.22em;
+}
+.reading article a:hover,
+.text-action:hover {
+  color: #ffcbbe;
+}
+.reading :not(pre) > code {
+  font-size: 0.88em;
+  color: #f5d5bd;
+}
+.example {
+  position: relative;
+  border-block: 1px solid var(--line);
+  background: #1b151c;
+  margin-block: 25px;
+  padding: 22px 20px;
+}
+.example pre {
+  background: none !important;
+  overflow: auto;
+  margin: 0 65px 0 0;
+  font:
+    14px/1.7 ui-monospace,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.example button {
+  position: absolute;
+  right: 15px;
+  top: 18px;
+  padding: 5px 9px;
+  font-size: 13px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+@media (max-width: 800px) {
+  .docs-intro {
+    padding: 30px 0 20px;
+  }
+  .docs h1 {
+    font-size: 7.8vw;
+  }
+  .reading {
+    display: block;
+    margin-top: 32px;
+  }
+  .reading aside {
+    position: static;
+    max-height: none;
+    margin-bottom: 34px;
+  }
+  .reading aside strong,
+  .chapters {
+    display: none;
+  }
+  .reading select {
+    display: block;
+    width: 100%;
+    padding: 10px;
+    background: #211920;
+    color: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    font: inherit;
+  }
+  .reading article {
+    max-width: none;
+  }
+  .example {
+    padding: 50px 14px 16px;
+  }
+  .example button {
+    top: 10px;
+  }
+  .example pre {
+    margin: 0;
+  }
+}
+@media (max-width: 540px) {
+  .docs-intro {
+    padding: 38px 0 18px;
+  }
+  .docs h1 {
+    font-size: 8.5vw;
+  }
+  .docs-intro .eyebrow {
+    font-size: 10px;
+    gap: 8px;
+  }
+  .docs-intro .eyebrow svg {
+    width: 34px;
+  }
+  .landing {
+    right: 0;
+    width: 24%;
+  }
+}

@@ -1,3 +1,4 @@
+import { version } from '../../package.json'
 import { attackKey, createDiagram, renderList } from './controls'
 import type { CharacterRuntime } from '../runtime'
 import css from './settings.css'
@@ -32,6 +33,7 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
   const title = make('h2', panel, 'title', 'hornet')
   title.className = 'wordmark'
   make('span', title, '', '.ts')
+  make('small', title, '', ' v' + version)
   const dismiss = make('button', panel, 'close')
   dismiss.setAttribute('aria-label', 'Close settings')
   const tabs = make('div', panel)

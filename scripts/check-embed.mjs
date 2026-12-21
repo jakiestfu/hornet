@@ -3,6 +3,7 @@ import { chromium, firefox, webkit, expect } from '@playwright/test'
 import { createServer } from 'node:http'
 import { resolve } from 'node:path'
 import { readFileSync, readdirSync } from 'node:fs'
+const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
 const bundle = readFileSync(process.env.HORNET_BUNDLE ?? 'dist/hornet.js')
 const server = createServer((req, res) => {
   if (req.url === '/hornet.js') {
@@ -36,7 +37,7 @@ async function inspect(page, host, extension) {
   }, host)
   await page.locator('#character').click()
   await expect(page.locator('dialog canvas')).toHaveCount(1)
-  await expect(page.locator('dialog #title')).toHaveText('hornet.ts')
+  await expect(page.locator('dialog #title')).toHaveText('hornet.ts v' + version)
   await expect(page.locator('#audio')).toBeChecked()
   const edges = await page.locator('#config').evaluate((config) => {
     const bounds = (el) => {

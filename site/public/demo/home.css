@@ -153,7 +153,6 @@ textarea {
 }
 header,
 nav,
-.brand,
 nav button,
 nav a,
 .repo,
@@ -178,6 +177,7 @@ header {
   justify-content: space-between;
 }
 .brand {
+  white-space: nowrap;
   font-weight: 800;
   font-size: 28px;
   letter-spacing: -0.065em;
@@ -439,7 +439,6 @@ footer span {
     --clearance: 96px;
     --gutter: 6vw;
   }
-  nav a:nth-child(2),
   #reset span,
   .repo span {
     display: none;
@@ -524,9 +523,21 @@ footer span {
     font-size: 20px;
   }
 }
-@media (max-width: 365px) {
-  nav a:first-child span {
+@media (max-width: 420px) {
+  nav {
+    gap: 10px;
+  }
+  nav [data-dialog] svg {
     display: none;
+  }
+}
+@media (max-width: 365px) {
+  .brand {
+    font-size: 18px;
+  }
+  nav {
+    gap: 8px;
+    font-size: 12px;
   }
 }
 @media (max-height: 700px) and (max-width: 740px) {
@@ -656,11 +667,6 @@ footer span {
 }
 .btn[hidden] {
   display: none;
-}
-@media (max-width: 480px) {
-  nav a:first-child {
-    display: none;
-  }
 }
 #touch:not([hidden]) {
   position: fixed;

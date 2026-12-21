@@ -1,10 +1,16 @@
-import type { HornetCharacter } from '../src/hornet'
+import type { HornetCharacter } from '../../src/hornet'
 
 // Reset belongs to the demos. An embed should leave the host's R key alone.
-export function bindReset(game: HornetCharacter, button: HTMLButtonElement, restore: () => void) {
+export function bindReset(
+  game: HornetCharacter,
+  button: HTMLButtonElement,
+  restore: () => void,
+  afterReset?: () => void,
+) {
   function reset() {
     restore()
     game.reset()
+    afterReset?.()
     button.blur()
   }
   button.onclick = reset

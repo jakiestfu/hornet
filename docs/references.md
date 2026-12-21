@@ -34,7 +34,7 @@ Use the supplied `DefaultHornetAtlases/Knight/atlas0.png` through `atlas3.png` f
 - [Action timelines](https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/action-timelines.json) · [Clawline](https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/harpoon-timeline.json) · [jump timelines](https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/jump-timelines.json) · [clip export](https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/tools/build_pet_sprites.py) · [phased moves](https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/tools/build_phased_moves.py)
 - [Bind ground reference](https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/crest_hunter_bind_ground.webp) · [Bind air reference](https://github.com/Lilya-xing/Hornet/blob/b8058ed2f6e07b92f13094ae7f5c919904084a18/assets/crest_hunter_bind_air.webp) · [comparison script](../scripts/verify-bind.mjs)
 - [Data tables](https://github.com/jakobhellermann/silksong-data-dump/tree/wip/out) · [GoDump](https://github.com/asd9176506911298/Silksong-GoDump) · [GameObjectDump](https://github.com/syyePhenomenol/Silksong.GameObjectDump) · [scene dumper](https://github.com/zerounit-dev/silksong-scene-dumper). These are leads for further extraction. The missing Unity assets include exact hit polygons, some clip rates and camera curves.
-- [Team Cherry](https://www.teamcherry.com.au/) is the page used for the [README capture](hornet.png). See the [guide](../GUIDE.md) for browser integration and library links.
+- [Team Cherry](https://www.teamcherry.com.au/) is the page used for the [README capture](hornet.png). See the [guide](https://jakiestfu.github.io/hornet/docs/) for browser integration and library links.
 
 ## Repeat the checks
 
@@ -46,4 +46,4 @@ Use the supplied `DefaultHornetAtlases/Knight/atlas0.png` through `atlas3.png` f
 | `HORNET_ATLASES=/path/to/DefaultHornetAtlases pnpm test` | Source pixels, physics, timing, audio and collisions |
 | `pnpm run test:stress` | 50,000 mixed input sequences |
 
-For offline comparisons see [development](../GUIDE.md#development). Keep the raw exports alongside your local references. Only the selected web assets belong in the build.
+For offline comparisons see [development](https://jakiestfu.github.io/hornet/docs/#development). Keep the raw exports alongside your local references. Only the selected web assets belong in the build.

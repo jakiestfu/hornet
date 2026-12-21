@@ -1,17 +1,11 @@
-import { bindReset } from './reset'
-import { progressiveBlur } from '../src/ui/blur'
-import type { HornetCharacter } from '../src/hornet'
-import type { Action } from '../src/controller'
+import { get, startDemo } from './shell'
+import { progressiveBlur } from '../../src/ui/blur'
+import { homepage } from '../../package.json'
 
-progressiveBlur(document.querySelector('header')!, true)
 for (const dialog of document.querySelectorAll('dialog')) progressiveBlur(dialog)
-
-const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
-const gameURL = 'https://jakiestfu.github.io/hornet/dist/hornet.js'
+const game = await startDemo()
+const gameURL = homepage + 'dist/hornet.js'
 const bookmark = get<HTMLAnchorElement>('bookmark')
-const game = document.createElement('hornet-character') as HornetCharacter
-game.setAttribute('playground', 'main')
-document.body.append(game)
 let timeout = 0
 function notice(text: string) {
   const target = document.querySelector<HTMLElement>('dialog[open] [role=status]') ?? get('notice')
@@ -50,43 +44,20 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy]')
     }
   }
 }
-const touch = get('touch')
-const toggleTouch = document.createElement('button')
-toggleTouch.id = 'toggle-touch'
-toggleTouch.textContent = 'Show touch controls'
-game.panel.bindings.prepend(toggleTouch)
-toggleTouch.onclick = () => {
-  touch.hidden = !touch.hidden
-  toggleTouch.textContent = touch.hidden ? 'Show touch controls' : 'Hide touch controls'
-  game.panel.close()
-}
-function showBindings(pad: boolean) {
-  toggleTouch.hidden = pad || !navigator.maxTouchPoints
-  if (pad) {
-    touch.hidden = true
-    toggleTouch.textContent = 'Show touch controls'
-  }
-  get('reset').title = pad ? 'Reset page' : 'Reset page (R)'
-  get('slash-key').textContent = game.panel.attackKey()
-}
-game.addEventListener('silk-gamepad', (event) =>
-  showBindings((event as CustomEvent<boolean>).detail),
-)
-showBindings(!!game.runtime.padName)
-
 const dialogs = [get<HTMLDialogElement>('install'), get<HTMLDialogElement>('embed')]
 function show(dialog: HTMLDialogElement) {
   game.paused = true
   game.sounds.stop()
   dialog.showModal()
 }
-for (const button of document.querySelectorAll<HTMLButtonElement>('[data-dialog]')) {
+for (const button of document.querySelectorAll<HTMLButtonElement>(
+  '[data-dialog]:not([data-dialog=moves])',
+)) {
   const id = button.dataset.dialog!
   button.onclick = () => {
     // A focused button swallows the first movement key when the modal closes.
     button.blur()
-    if (id === 'moves') game.panel.open('controls')
-    else show(get<HTMLDialogElement>(id))
+    show(get<HTMLDialogElement>(id))
   }
 }
 for (const dialog of dialogs) {
@@ -118,15 +89,4 @@ window.addEventListener('hashchange', openHash)
 bookmark.onclick = (event) => {
   event.preventDefault()
   document.querySelector<HTMLButtonElement>('[data-copy="bookmark"]')!.click()
-}
-bindReset(game, get('reset'), () => game.restore())
-for (const button of document.querySelectorAll<HTMLButtonElement>('[data-action]')) {
-  const action = button.dataset.action as Action
-  button.onpointerdown = (e) => {
-    e.preventDefault()
-    button.setPointerCapture(e.pointerId)
-    game.input(action, true)
-  }
-  button.onlostpointercapture = () => game.input(action, false)
-  button.oncontextmenu = (e) => e.preventDefault()
 }

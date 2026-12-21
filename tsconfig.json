@@ -9,5 +9,5 @@
     "noEmit": true,
     "lib": ["ES2022", "DOM", "DOM.Iterable"]
   },
-  "include": ["src", "demo", "extension"]
+  "include": ["src", "site/scripts", "extension"]
 }

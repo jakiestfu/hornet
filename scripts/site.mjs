@@ -1,29 +1,22 @@
-// Only publish the static demo, its fonts and the same standalone build as npm.
-import { build } from 'esbuild'
-import { mkdir, copyFile, cp, rm } from 'node:fs/promises'
-import { fileURLToPath } from 'node:url'
-const site = fileURLToPath(new URL('../dist/site', import.meta.url))
-// Discard retired page assets from previous local builds before publishing.
-await rm(site, { recursive: true, force: true })
-await mkdir(site + '/demo', { recursive: true })
-await mkdir(site + '/src/ui', { recursive: true })
-await build({
-  entryPoints: ['demo/home.ts', 'demo/article.ts'],
-  outdir: site + '/dist',
+import { build } from 'astro'
+import { build as bundle } from 'esbuild'
+import { copyFile, cp, mkdir, readFile } from 'node:fs/promises'
+
+const production = process.argv.includes('--production')
+const homepage = new URL(JSON.parse(await readFile('package.json', 'utf8')).homepage)
+await build({ site: homepage.origin, base: production ? homepage.pathname : '/' })
+
+// The standalone embed keeps its stable bookmarklet URL. The article is a
+// plain HTML host so it exercises the same embed as a third-party page.
+const site = 'dist/site'
+await mkdir(site + '/dist', { recursive: true })
+await copyFile(production ? 'dist/npm/hornet.js' : 'dist/hornet.js', site + '/dist/hornet.js')
+await copyFile('LICENSE', site + '/LICENSE')
+await bundle({
+  entryPoints: ['site/scripts/article.ts'],
+  outfile: site + '/dist/article.js',
   bundle: true,
-  minify: true,
+  minify: production,
 })
-await copyFile('dist/npm/hornet.js', site + '/dist/hornet.js')
-for (const file of [
-  'index.html',
-  'article.html',
-  'LICENSE',
-  'src/ui/frost.css',
-  'demo/home.css',
-  'demo/article.css',
-  'demo/mask.svg',
-  'demo/silksong.png',
-  'demo/luna.svg',
-])
-  await copyFile(file, site + '/' + file)
-await cp('demo/fonts', site + '/demo/fonts', { recursive: true })
+if (!production)
+  await cp('tests/browser/fixtures', site + '/tests/browser/fixtures', { recursive: true })
