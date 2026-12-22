@@ -6,16 +6,19 @@ import '../docs.css'
 
 const chapters = getHeadings().filter(({ depth }) => depth === 2)
 ---
+
 <Layout docs>
   <main data-silk-camera>
     <div class="docs-intro">
       <div class="eyebrow" data-silk-protect>
         <svg viewBox="0 0 60 12" aria-hidden="true">
-          <path d="M1 6Q1 1 7 2L58 6 7 10Q1 11 1 6M1 6H15"/>
+          <path d="M1 6Q1 1 7 2L58 6 7 10Q1 11 1 6M1 6H15" />
         </svg>
         Open source
       </div>
-      <h1>Documentation<span class="dot">.</span></h1>
+      <h1>
+        Documentation<span class="dot">.</span>
+      </h1>
       <div class="landing" data-silk-protect>
         <Landing />
       </div>
@@ -24,13 +27,19 @@ const chapters = getHeadings().filter(({ depth }) => depth === 2)
       <aside data-silk-protect>
         <strong>On this page</strong>
         <div class="chapters">
-          {chapters.map(({ slug, text }) => <a href={'#' + slug}>{text}</a>)}
+          {chapters.map(({ slug, text }) => (
+            <a href={'#' + slug}>{text}</a>
+          ))}
         </div>
         <select aria-label="Jump to section">
-          {chapters.map(({ slug, text }) => <option value={slug}>{text}</option>)}
+          {chapters.map(({ slug, text }) => (
+            <option value={slug}>{text}</option>
+          ))}
         </select>
       </aside>
-      <article><Guide /></article>
+      <article>
+        <Guide />
+      </article>
     </div>
   </main>
   <script src="../scripts/docs.ts"></script>

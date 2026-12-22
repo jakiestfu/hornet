@@ -39,12 +39,12 @@ Use the supplied `DefaultHornetAtlases/Knight/atlas0.png` through `atlas3.png` f
 
 ## Repeat the checks
 
-| Command from repo root | Coverage |
-| --- | --- |
-| `pnpm run verify:assembly /path/to/Assembly-CSharp` | Local C# paths and contents against the pinned revision |
-| `pnpm run verify:controller` | C# branches, prefab fields, runtime speeds, exported timings and travel |
-| `node scripts/verify-knight.mjs` | Frame order for 23 sequences, preserving repeated frames |
-| `HORNET_ATLASES=/path/to/DefaultHornetAtlases pnpm test` | Source pixels, physics, timing, audio and collisions |
-| `pnpm run test:stress` | 50,000 mixed input sequences |
+| Command from repo root                                   | Coverage                                                                |
+| -------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `pnpm run verify:assembly /path/to/Assembly-CSharp`      | Local C# paths and contents against the pinned revision                 |
+| `pnpm run verify:controller`                             | C# branches, prefab fields, runtime speeds, exported timings and travel |
+| `node scripts/verify-knight.mjs`                         | Frame order for 23 sequences, preserving repeated frames                |
+| `HORNET_ATLASES=/path/to/DefaultHornetAtlases pnpm test` | Source pixels, physics, timing, audio and collisions                    |
+| `pnpm run test:stress`                                   | 50,000 mixed input sequences                                            |
 
 For offline comparisons see [development](https://jakiestfu.github.io/hornet/docs/#development). Keep the raw exports alongside your local references. Only the selected web assets belong in the build.

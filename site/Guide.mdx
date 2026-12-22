@@ -2,7 +2,13 @@
 
 Run left and slash the title. Choose **Reset** to put the page back together. Click Hornet to pause and change her settings.
 
-<button class="text-action" data-dialog="moves" aria-haspopup="dialog">Open controls</button> and select an action label on the diagram. Press a key, press a controller button or tilt a stick. Use **Rebind** to edit individual directions, add an alternate or clear a slot. Your browser remembers all settings separately for each site. **Reset controls** restores both keymaps and leaves other settings alone.
+<button class="text-action" data-dialog="moves" aria-haspopup="dialog">
+  Open controls
+</button>
+and select an action label on the diagram. Press a key, press a controller button or tilt a stick.
+Use **Rebind** to edit individual directions, add an alternate or clear a slot. Your browser
+remembers all settings separately for each site. **Reset controls** restores both keymaps and leaves
+other settings alone.
 
 ## Bookmarklet
 
@@ -27,10 +33,7 @@ Turn on **Debug hitboxes** in Settings to see breakable content, platforms, wall
 Paste this into your HTML. Hornet can travel across the whole page and break content inside `<main>`.
 
 ```html
-<script defer
-  src="https://jakiestfu.github.io/hornet/dist/hornet.js"
-  data-hornet="main">
-</script>
+<script defer src="https://jakiestfu.github.io/hornet/dist/hornet.js" data-hornet="main"></script>
 ```
 
 Change `main` to a CSS selector like `article`. Add `data-silk-protect` to anything that should stay intact, or `data-silk-platform` to give Hornet a place to land.

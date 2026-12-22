@@ -19,6 +19,7 @@ const sheet = await sharp('assets/hornet.webp')
 const rate = 1 / fixed
 const count = Math.round(fastBind.charge * rate)
 const cache = new Map()
+
 function pixels(id) {
   if (cache.has(id)) return cache.get(id)
   const [x, y, w, h, ox, oy] = frames[id]

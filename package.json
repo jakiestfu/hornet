@@ -12,6 +12,8 @@
   ],
   "type": "module",
   "scripts": {
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "prepack": "npm run build:npm",
     "build:site": "npm run build:npm && node scripts/site.mjs --production",
     "build:npm": "tsc && node scripts/build.mjs --npm",
@@ -29,10 +31,12 @@
   "devDependencies": {
     "@astrojs/mdx": "8.2.0",
     "@playwright/test": "1.65.2",
+    "@prettier/plugin-xml": "3.4.2",
     "astro": "7.5.2",
     "esbuild": "0.28.2",
     "fast-check": "4.11.1",
     "prettier": "3.6.2",
+    "prettier-plugin-astro": "1.1.2",
     "sharp": "0.34.5",
     "typescript": "5.9.2"
   },

@@ -1,31 +1,60 @@
 <!doctype html>
 <html lang="en">
-<meta charset="utf-8">
-<title>Movement and impact test fixture</title>
-<style>
-  body{margin:0;overflow:hidden}
-  main{position:fixed;inset:0}
-  [data-silk-platform]{position:absolute;height:1px;background:#888}
-  #center{left:36%;width:28%;top:66%}
-  #ground{width:100%;top:88%}
-  .target{position:absolute;top:88%;left:81%;transform:translate(-50%,-150%);width:19px;height:19px;background:#777}
-</style>
-<script defer src="/dist/hornet.js"></script>
-<main data-silk-camera>
-  <div data-silk-platform id="center"></div>
-  <div data-silk-platform data-silk-floor id="ground"></div>
-  <div class="target"></div>
-</main>
-<hornet-character></hornet-character>
-<script>
-const target=document.querySelector('.target')
-document.querySelector('hornet-character').addEventListener('silk-strike',({detail})=>{
-  if(target.style.opacity)return
-  const r=target.getBoundingClientRect()
-  if(Math.hypot(r.left+r.width/2-detail.x,r.top+r.height/2-detail.y)>detail.radius+12)return
-  target.style.opacity='0'
-  detail.impact('tink')
-  setTimeout(()=>target.style.opacity='',1200)
-})
-</script>
+  <meta charset="utf-8" />
+  <title>Movement and impact test fixture</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+    }
+    main {
+      position: fixed;
+      inset: 0;
+    }
+    [data-silk-platform] {
+      position: absolute;
+      height: 1px;
+      background: #888;
+    }
+    #center {
+      left: 36%;
+      width: 28%;
+      top: 66%;
+    }
+    #ground {
+      width: 100%;
+      top: 88%;
+    }
+    .target {
+      position: absolute;
+      top: 88%;
+      left: 81%;
+      transform: translate(-50%, -150%);
+      width: 19px;
+      height: 19px;
+      background: #777;
+    }
+  </style>
+  <script defer src="/dist/hornet.js"></script>
+  <main data-silk-camera>
+    <div data-silk-platform id="center"></div>
+    <div data-silk-platform data-silk-floor id="ground"></div>
+    <div class="target"></div>
+  </main>
+  <hornet-character></hornet-character>
+  <script>
+    const target = document.querySelector('.target')
+    document.querySelector('hornet-character').addEventListener('silk-strike', ({ detail }) => {
+      if (target.style.opacity) return
+      const r = target.getBoundingClientRect()
+      if (
+        Math.hypot(r.left + r.width / 2 - detail.x, r.top + r.height / 2 - detail.y) >
+        detail.radius + 12
+      )
+        return
+      target.style.opacity = '0'
+      detail.impact('tink')
+      setTimeout(() => (target.style.opacity = ''), 1200)
+    })
+  </script>
 </html>

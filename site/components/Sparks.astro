@@ -4,9 +4,16 @@ interface Props {
   speed?: number
 }
 const { quiet = false, speed = 1 } = Astro.props
-if (!Number.isFinite(speed) || speed < 0) throw new RangeError('Spark speed must be finite and nonnegative')
+if (!Number.isFinite(speed) || speed < 0)
+  throw new RangeError('Spark speed must be finite and nonnegative')
 ---
-<canvas class:list={['sparks', { quiet }]} data-speed={speed} aria-hidden="true" data-silk-protect></canvas>
+
+<canvas
+  class:list={['sparks', { quiet }]}
+  data-speed={speed}
+  aria-hidden="true"
+  data-silk-protect
+></canvas>
 <button class="spark-toggle" type="button" hidden aria-label="Pause background animation">
   <svg viewBox="0 0 20 20" aria-hidden="true">
     <path class="pause" d="M6 4h3v12H6zm5 0h3v12h-3z" />

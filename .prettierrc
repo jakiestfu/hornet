@@ -1,1 +1,16 @@
-{"printWidth": 100, "singleQuote": true, "semi": false}
+{
+  "printWidth": 100,
+  "singleQuote": true,
+  "semi": false,
+  "plugins": ["prettier-plugin-astro", "@prettier/plugin-xml"],
+  "overrides": [
+    {
+      "files": "*.astro",
+      "options": { "parser": "astro" }
+    },
+    {
+      "files": "*.svg",
+      "options": { "parser": "xml", "xmlWhitespaceSensitivity": "ignore" }
+    }
+  ]
+}

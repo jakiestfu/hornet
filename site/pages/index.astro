@@ -3,10 +3,16 @@ import Wordmark from '../components/Wordmark.astro'
 import Layout from '../components/Layout.astro'
 import Landing from '../components/Landing.astro'
 ---
+
 <Layout>
   <main data-silk-camera>
     <section class="hero" aria-labelledby="headline">
-      <h1 id="headline">Destroy websites <em>as Hornet<span class="dot">.</span></em></h1>
+      <h1 id="headline">
+        Destroy websites{' '}
+        <em>
+          as Hornet<span class="dot">.</span>
+        </em>
+      </h1>
       <div class="divider" aria-hidden="true">
         <Landing />
       </div>
@@ -16,20 +22,30 @@ import Landing from '../components/Landing.astro'
       </p>
       <div class="actions" data-silk-protect>
         <button class="btn primary" data-dialog="install">
-          <svg><use href="#mark" /></svg>Get bookmarklet
+          <svg>
+            <use href="#mark" />
+          </svg>
+          Get bookmarklet
         </button>
         <button class="btn" data-dialog="embed">
-          <svg viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16" /></svg>Embed
+          <svg viewBox="0 0 24 24">
+            <path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16" />
+          </svg>
+          Embed
         </button>
       </div>
     </section>
   </main>
   <dialog class="frost" id="install" aria-labelledby="install-title">
     <div class="guide">
-      <div class="wordmark"><Wordmark /></div>
+      <div class="wordmark">
+        <Wordmark />
+      </div>
       <form method="dialog">
         <button aria-label="Close">
-          <svg><use href="#cross" /></svg>
+          <svg>
+            <use href="#cross" />
+          </svg>
         </button>
       </form>
       <h2 id="install-title">Get bookmarklet</h2>
@@ -47,12 +63,17 @@ import Landing from '../components/Landing.astro'
               class="btn primary"
               draggable="true"
               title="Drag to your bookmarks bar or click to copy"
-              ><svg viewBox="0 0 20 20" stroke-width="3">
-                <path d="M6 4h.1M6 10h.1M6 16h.1M13 4h.1M13 10h.1M13 16h.1" /></svg
-              >hornet.ts</a
             >
+              <svg viewBox="0 0 20 20" stroke-width="3">
+                <path d="M6 4h.1M6 10h.1M6 16h.1M13 4h.1M13 10h.1M13 16h.1" />
+              </svg>
+              hornet.ts
+            </a>
             <button data-copy="bookmark">
-              <svg><use href="#copy" /></svg>Copy code
+              <svg>
+                <use href="#copy" />
+              </svg>
+              Copy code
             </button>
           </div>
         </li>
@@ -64,9 +85,7 @@ import Landing from '../components/Landing.astro'
       </ol>
       <p class="note">
         Some sites block bookmarklets. Try the <a href="article.html">encyclopedia demo</a> or
-        <a href="docs/#browser-extension"
-          >browser extension</a
-        >.
+        <a href="docs/#browser-extension">browser extension</a>.
       </p>
 
       <p class="note" role="status"></p>
@@ -74,37 +93,46 @@ import Landing from '../components/Landing.astro'
   </dialog>
   <dialog class="frost" id="embed" aria-labelledby="embed-title">
     <div class="guide">
-      <div class="wordmark"><Wordmark /></div>
+      <div class="wordmark">
+        <Wordmark />
+      </div>
       <form method="dialog">
         <button aria-label="Close">
-          <svg><use href="#cross" /></svg>
+          <svg>
+            <use href="#cross" />
+          </svg>
         </button>
       </form>
       <h2 id="embed-title">Embed Hornet</h2>
       <p>
-        Drop this script into your HTML. Hornet can explore the whole page and break content
-        inside
+        Drop this script into your HTML. Hornet can explore the whole page and break content inside
         <code>&lt;main&gt;</code>.
       </p>
       <figure data-silk-protect>
         <code id="snippet"></code>
         <button data-copy="snippet" aria-label="Copy embed code">
-          <svg><use href="#copy" /></svg>
+          <svg>
+            <use href="#copy" />
+          </svg>
         </button>
       </figure>
-      <a class="repo" href="docs/#embed"
-        >Read the embed guide</a
-      >
+      <a class="repo" href="docs/#embed">
+        Read the embed guide
+      </a>
 
       <p class="note" role="status"></p>
     </div>
   </dialog>
   <dialog class="frost" id="manual" aria-label="Copy manually">
     <div class="guide">
-      <div class="wordmark"><Wordmark /></div>
+      <div class="wordmark">
+        <Wordmark />
+      </div>
       <form method="dialog">
         <button aria-label="Close">
-          <svg><use href="#cross" /></svg>
+          <svg>
+            <use href="#cross" />
+          </svg>
         </button>
       </form>
       <p>Copy the selected code.</p>
