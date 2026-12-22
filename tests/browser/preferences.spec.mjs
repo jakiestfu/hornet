@@ -229,3 +229,74 @@ test('gamepad diagram edits a single slot and releases the captured button befor
   await expect(page.locator('hornet-character dialog')).not.toBeVisible()
   expect(await held(page, 'attack')).toBe(false)
 })
+
+test('all dialog settings survive navigation, reload and a controls reset', async ({ page }) => {
+  await page.goto('/#moves')
+  await button(page, 'Move list').click()
+  await page.locator('#options').click()
+  await page.locator('#size').press('End')
+  await page.locator('input#pad').uncheck()
+  await page.locator('#shake').selectOption('reduced')
+  await page.locator('#debug').check()
+  await page.locator('#grip').check()
+  await page.locator('#anklets').uncheck()
+  await page.locator('dialog #controls').click()
+  await button(page, 'Rebind').click()
+  await button(page, 'Reset controls').click()
+  await button(page, 'Reset').click()
+  await page.reload()
+  await expect(page.locator('#move-list')).toBeVisible()
+  await button(page, 'Diagram').click()
+  await page.goto('/docs/')
+  await page.waitForFunction(() => hornet()?.player.grounded)
+  await page.evaluate(() => (pad.connected = true))
+  await page.locator('#character').click()
+  await expect(page.locator('#size')).toHaveValue('145')
+  await expect(page.locator('input#pad')).not.toBeChecked()
+  await expect(page.locator('#shake')).toHaveValue('reduced')
+  await expect(page.locator('#debug')).toBeChecked()
+  await expect(page.locator('#debug-legend')).toBeVisible()
+  await expect(page.locator('#grip')).toBeChecked()
+  await expect(page.locator('#anklets')).not.toBeChecked()
+  await page.locator('dialog #controls').click()
+  await expect(page.locator('#device')).toHaveText('Keyboard')
+  await page.goto('/article.html')
+  await page.waitForFunction(() => hornet()?.scale > 0)
+  expect(
+    await page.evaluate(() => {
+      const g = hornet()
+      return [
+        g.size,
+        g.gamepad,
+        g.shake.mode,
+        g.runtime.debug.enabled,
+        g.player.clingGrip,
+        g.silkspeedAnklets,
+      ]
+    }),
+  ).toEqual([1.45, false, 'reduced', true, true, false])
+  await page.goto('/#moves')
+  await expect(page.locator('#diagram')).toBeVisible()
+})
+
+test('only changed settings override page defaults and system motion preferences', async ({
+  page,
+}) => {
+  await page.goto('/#moves')
+  await page.locator('#options').click()
+  await page.locator('#grip').check()
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/docs/')
+  await page.waitForFunction(() => hornet()?.player.grounded)
+  expect(await page.evaluate(() => [hornet().size, hornet().shake.mode])).toEqual([0.85, 'off'])
+  await page.getByRole('button', { name: 'Resume background animation' }).click()
+  await page.locator('#character').click()
+  await page.locator('#shake').selectOption('on')
+  await page.locator('#grip').uncheck()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Pause background animation' })).toBeVisible()
+  expect(await page.evaluate(() => [hornet().shake.mode, hornet().player.clingGrip])).toEqual([
+    'on',
+    false,
+  ])
+})

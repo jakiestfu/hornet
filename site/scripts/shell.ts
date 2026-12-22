@@ -39,19 +39,17 @@ export async function startDemo(
   const touch = get('touch')
   const toggleTouch = document.createElement('button')
   toggleTouch.id = 'toggle-touch'
-  toggleTouch.textContent = 'Show touch controls'
+  const preferences = game.runtime.preferences
   game.panel.bindings.prepend(toggleTouch)
   toggleTouch.onclick = () => {
-    touch.hidden = !touch.hidden
-    toggleTouch.textContent = touch.hidden ? 'Show touch controls' : 'Hide touch controls'
+    preferences.save({ touch: !preferences.values.touch })
+    showBindings(!!game.runtime.padName)
     game.panel.close()
   }
   function showBindings(pad: boolean) {
     toggleTouch.hidden = pad || !navigator.maxTouchPoints
-    if (pad) {
-      touch.hidden = true
-      toggleTouch.textContent = 'Show touch controls'
-    }
+    touch.hidden = toggleTouch.hidden || !preferences.values.touch
+    toggleTouch.textContent = touch.hidden ? 'Show touch controls' : 'Hide touch controls'
     const resetBound = Object.values(game.runtime.inputs.bindings).some((entry) =>
       entry.codes.includes('KeyR'),
     )

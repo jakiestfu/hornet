@@ -72,10 +72,10 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
     position()
   })
   switchView.setAttribute('aria-controls', 'diagram move-list')
-  let preferList = false
+  const preferences = host.preferences
   const viewer = createDiagram(diagram, editor.callbacks)
   switchView.onclick = () => {
-    preferList = !preferList
+    preferences.save({ preferList: !preferences.values.preferList })
     position()
   }
   const footer = make('footer', panel)
@@ -134,9 +134,13 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
   }
   const size = slider('size', 'Size', 65, 145, (n) => {
     host.size = n / 100
+    preferences.save({ size: host.size })
     host.refresh()
   })
-  const pad = checkbox('pad', 'Gamepad', (checked) => (host.gamepad = checked))
+  const pad = checkbox('pad', 'Gamepad', (gamepad) => {
+    host.gamepad = gamepad
+    preferences.save({ gamepad })
+  })
   const picker = make('span', make('label', config, '', 'Screen shake'))
   picker.className = 'picker'
   const shake = make('select', picker, 'shake')
@@ -144,6 +148,7 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
     make('option', shake, '', name).value = name.toLowerCase()
   shake.onchange = () => {
     host.shake.mode = shake.value as typeof host.shake.mode
+    preferences.save({ shake: host.shake.mode })
   }
   const audio = checkbox('audio', 'Sound', (enabled) => host.setSound(enabled, true))
   const volume = slider('volume', 'Volume', 0, 100, (n) => {
@@ -152,6 +157,7 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
   })
   const debug = checkbox('debug', 'Debug hitboxes', (checked) => {
     host.debug.enabled = checked
+    preferences.save({ debug: checked })
     host.debug.invalidate()
     legend.hidden = !checked
     position()
@@ -163,11 +169,22 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
   }
   const tools = make('fieldset', config, 'tools')
   make('legend', tools, '', 'Tools')
-  const grip = checkbox('grip', 'Cling Grip', (checked) => (host.clingGrip = checked), tools)
+  const grip = checkbox(
+    'grip',
+    'Cling Grip',
+    (clingGrip) => {
+      host.clingGrip = clingGrip
+      preferences.save({ clingGrip })
+    },
+    tools,
+  )
   const anklets = checkbox(
     'anklets',
     'Silkspeed Anklets',
-    (checked) => (host.player.silkspeedAnklets = checked),
+    (silkspeedAnklets) => {
+      host.player.silkspeedAnklets = silkspeedAnklets
+      preferences.save({ silkspeedAnklets })
+    },
     tools,
   )
   anklets.setAttribute('aria-describedby', 'anklets-hint')
@@ -194,7 +211,6 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
     input('bindings').hidden = !showControls
     input('controls').setAttribute('aria-selected', String(showControls))
     input('options').setAttribute('aria-selected', String(!showControls))
-    preferList = false
     if (showControls) controls()
     else if (dialog.open) position()
   }
@@ -275,6 +291,7 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
       beside >= diagramMin ? beside : room >= 410 ? width - 26 : 0,
     )
     let wide = !bindings.hidden && available >= diagramMin
+    const preferList = preferences.values.preferList
     if (wide && !preferList && !editor.active)
       wide = viewer.show(host.padName, surface.classList.contains('light'), host.inputs.bindings)
     else viewer.hide()

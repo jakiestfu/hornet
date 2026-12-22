@@ -1,5 +1,5 @@
 import { DebugOverlay } from './render/debug'
-import { loadSound, saveSound } from './input/preferences'
+import { loadSound, Preferences, saveSound } from './input/preferences'
 import { playground } from './playground/playground'
 import { PageLayout } from './playground/layout'
 import localSounds from 'local-sounds'
@@ -25,6 +25,7 @@ import { CameraShake } from './render/shake'
 import { Painter } from './render/paint'
 
 export class CharacterRuntime {
+  readonly preferences = new Preferences()
   readonly player = new Controller()
   readonly debug = new DebugOverlay()
   readonly paint = new Painter()
@@ -95,6 +96,14 @@ export class CharacterRuntime {
     this.panel = settings(this, root, this.canvas)
   }
   connectedCallback() {
+    // Apply choices after the host sets its defaults, before measuring the page.
+    const saved = this.preferences.values
+    this.size = saved.size ?? this.size
+    this.gamepad = saved.gamepad ?? this.gamepad
+    this.shake.mode = saved.shake ?? this.shake.mode
+    this.debug.enabled = saved.debug ?? this.debug.enabled
+    if (saved.clingGrip !== undefined) this.clingGrip = saved.clingGrip
+    this.player.silkspeedAnklets = saved.silkspeedAnklets ?? this.player.silkspeedAnklets
     this.listeners = new AbortController()
     const { signal } = this.listeners
     if (localSounds && typeof AudioContext !== 'undefined') {

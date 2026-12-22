@@ -847,6 +847,8 @@ test('the diagram and combinations follow the connected pad while paused', async
   })
   await expect(list).toBeVisible()
   await expect(list.locator('#device')).toContainText('DualSense')
+  await expect(soar).toBeVisible()
+  await list.getByRole('button', { name: 'Diagram' }).click()
   await expect(diagram).toBeVisible()
   await expect(diagram).toHaveAccessibleName(/Jump, Cross button/)
   await expect(diagram).not.toHaveAccessibleName(/Walk/)

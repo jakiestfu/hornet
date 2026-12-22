@@ -538,6 +538,13 @@ test('touch controls can launch a jump and a slash after the automatic landing',
     await page.waitForFunction(() => events.includes('jump') && events.includes('attack'), null, {
       timeout: 2000,
     })
+    await page.reload()
+    await expect(page.locator('#touch')).toBeVisible()
+    await page.locator('[data-dialog="moves"]').tap()
+    await page.getByRole('button', { name: 'Hide touch controls' }).tap()
+    await page.reload()
+    await expect(page.locator('#toggle-touch')).toBeAttached()
+    await expect(page.locator('#touch')).toBeHidden()
   } finally {
     await context.close()
   }

@@ -196,13 +196,13 @@ export function startSparks(
     refresh()
   }
   function restorePreference() {
-    let saved = false
+    let saved: string | null = null
     try {
-      saved = localStorage.getItem(key) === 'true'
+      saved = localStorage.getItem(key)
     } catch {
       // Storage can be blocked. The button still works for this page.
     }
-    setPaused(saved || motion.matches)
+    setPaused(saved === 'true' || (saved !== 'false' && motion.matches))
   }
   // Prewarm to avoid an empty sky or a synchronized first wave.
   for (let i = 0; i < 360; i++) advance(1 / 30)
@@ -211,8 +211,7 @@ export function startSparks(
     if (event.detail) toggle.blur()
     setPaused(!paused)
     try {
-      if (paused) localStorage.setItem(key, 'true')
-      else localStorage.removeItem(key)
+      localStorage.setItem(key, String(paused))
     } catch {
       // Keep the in-memory preference.
     }
