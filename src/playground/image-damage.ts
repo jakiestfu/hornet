@@ -82,6 +82,7 @@ export function imageDamage(game: {
       const piece = state.background ? document.createElement('span') : new Image()
       if (piece instanceof HTMLImageElement && img instanceof HTMLImageElement)
         piece.src = img.currentSrc || img.src
+      piece.dataset.silkFragment = ''
       piece.setAttribute('aria-hidden', 'true')
       const p = pixel(cell.center, rect)
       const x = (p.x + scrollX) / scale,

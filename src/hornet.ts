@@ -15,7 +15,8 @@ export class HornetCharacter extends HTMLElement {
     const selector = this.getAttribute('playground')
     if (selector) {
       const target = document.querySelector<HTMLElement>(selector)
-      if (target) this.adapter = this.playground(target)
+      if (target)
+        this.adapter = this.runtime.playground(target, this.hasAttribute('data-hornet-bookmark'))
     }
   }
   disconnectedCallback() {
@@ -112,15 +113,6 @@ if (script?.hasAttribute('data-hornet-bookmark') && !document.querySelector(tag)
   const toy = document.createElement(tag) as HornetCharacter
   toy.dataset.hornetBookmark = ''
   toy.size = 0.8
-  const root = document.querySelector('article,main,[role=main]') ?? document.body
-  if (
-    root instanceof HTMLElement &&
-    !root.isContentEditable &&
-    !root.closest('[role=application]') &&
-    root.childElementCount < 2000 &&
-    root.getElementsByTagName('*').length < 15000
-  ) {
-    toy.setAttribute('playground', root === document.body ? 'body' : 'article,main,[role=main]')
-  }
+  toy.setAttribute('playground', 'body')
   document.body.append(toy)
 }

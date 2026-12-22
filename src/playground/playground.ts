@@ -1,134 +1,128 @@
-import { pageTerrain } from './terrain'
+import { scrollTracking } from './scroll'
+import { pageContent } from './content'
+import { pageEdges, type Tile } from './edges'
+import { imageRect, type Measure, pageTerrain } from './terrain'
 import { imageDamage } from './image-damage'
 import { overlaps, type Hit } from './hit'
 import type { CharacterRuntime } from '../runtime'
 import type { Point } from '../physics/types'
 
-// Opt-in adapter for static article content. Keep navigation, editable regions and
-// controls intact. No innerHTML replacement, so links and listeners survive repair.
-export function playground(game: CharacterRuntime, root: HTMLElement) {
+// Embedded demos opt into a region. Bookmarklets and extensions also follow
+// live updates and sidebars. Never replace a link or its event listeners.
+export function playground(game: CharacterRuntime, root: HTMLElement, live = false) {
   const cleanups: (() => void)[] = []
   const broken = new Set<HTMLElement>()
   const inFlight = new Set<HTMLElement>()
   const lines: HTMLElement[] = []
-  const words: HTMLElement[] = []
-  const original = new Map<Text, Node[]>()
-  const exclude =
-    'script,style,noscript,template,iframe,form,input,textarea,button,select,svg,canvas,dialog,[role=textbox],[contenteditable],[data-silk-protect],hornet-character'
-  const inline = [...root.querySelectorAll('img')].filter((img) => !img.closest(exclude))
-  const images: HTMLElement[] = [...inline]
   const damage = imageDamage(game)
-  const blocks = 'h1,h2,h3,section,article,aside,figure,nav,div,p,header,footer,main'
-  const sections: HTMLElement[] = []
-  for (const el of [root, ...root.querySelectorAll<HTMLElement>('*')]) {
-    if (!(el instanceof HTMLElement) || el.closest(exclude) || el instanceof HTMLImageElement)
-      continue
-    const css = getComputedStyle(el)
-    if (css.backgroundImage.includes('url(')) images.push(el)
-    else if (el === root || el.matches(blocks)) sections.push(el)
-    if (el !== root && !el.matches(blocks)) continue
-    const borders = (['top', 'bottom'] as const)
-      .map((side) => ({
-        side,
-        color: css.getPropertyValue('border-' + side + '-color'),
-        width: parseFloat(css.getPropertyValue('border-' + side + '-width')),
-      }))
-      .filter((b) => b.width > 0 && b.color !== 'transparent' && b.color !== 'rgba(0, 0, 0, 0)')
-    if (!borders.length) continue
-    const saved = el.getAttribute('style')
-    cleanups.push(() =>
-      saved === null ? el.removeAttribute('style') : el.setAttribute('style', saved),
-    )
-    if (css.position === 'static') el.style.position = 'relative'
-    for (const { side, color, width } of borders) {
-      el.style.setProperty('border-' + side + '-color', 'transparent')
-      const count = Math.max(1, Math.ceil(el.clientWidth / 33))
-      for (let i = 0; i < count; i++) {
-        const tile = document.createElement('span')
-        tile.setAttribute('aria-hidden', 'true')
-        tile.setAttribute('data-silk-platform', '')
-        tile.style.cssText =
-          'position:absolute;pointer-events:none;' +
-          side +
-          ':-' +
-          width +
-          'px;left:' +
-          (i * 100) / count +
-          '%;width:calc(' +
-          100 / count +
-          '% + 0.4px);height:' +
-          width +
-          'px;background:' +
-          color
-        el.append(tile)
-        lines.push(tile)
-      }
-    }
-  }
-  // In a document playground the footer is often a sibling of main. Only
-  // measure it, leaving outside text and navigation untouched.
-  if (root.matches('main,[role=main],article')) {
-    for (const el of document.querySelectorAll<HTMLElement>(
-      'footer,footer section,footer div,[role=contentinfo],[role=contentinfo] div',
-    )) {
-      if (!root.contains(el) && !el.closest(exclude)) sections.push(el)
-    }
-  }
-  const layout = pageTerrain(inline, sections, damage.shape)
-  game.pageLayouts.add(layout)
-  const loaded = () => game.refresh()
-  root.addEventListener('load', loaded, true)
-  // A CMS can animate an entire article into place without resizing its image.
   let pending = 0
-  const settled = (e: Event) => {
-    const node = e.target
-    if (pending || !(node instanceof Element) || !inline.some((img) => node.contains(img))) return
+  function schedule() {
+    if (pending) return
     pending = requestAnimationFrame(() => {
       pending = 0
+      candidates = undefined
       game.refresh()
     })
   }
+  const content = pageContent(root, live, schedule)
+  const { inline, images, sections } = content
+  const scroll = scrollTracking()
+  const edges = pageEdges(content.edges, live, scroll)
+  if (!live)
+    for (const el of sections) {
+      if (!root.contains(el)) continue
+      const css = getComputedStyle(el)
+      const borders = (['top', 'bottom'] as const)
+        .map((side) => ({
+          side,
+          color: css.getPropertyValue('border-' + side + '-color'),
+          width: parseFloat(css.getPropertyValue('border-' + side + '-width')),
+        }))
+        .filter((b) => b.width > 0 && b.color !== 'transparent' && b.color !== 'rgba(0, 0, 0, 0)')
+      if (!borders.length) continue
+      const saved = el.getAttribute('style')
+      cleanups.push(() =>
+        saved === null ? el.removeAttribute('style') : el.setAttribute('style', saved),
+      )
+      if (css.position === 'static') el.style.position = 'relative'
+      for (const { side, color, width } of borders) {
+        el.style.setProperty('border-' + side + '-color', 'transparent')
+        const count = Math.max(1, Math.ceil(el.clientWidth / 33))
+        for (let i = 0; i < count; i++) {
+          const tile = document.createElement('span')
+          tile.setAttribute('aria-hidden', 'true')
+          tile.setAttribute('data-silk-platform', '')
+          tile.style.cssText =
+            'position:absolute;pointer-events:none;' +
+            side +
+            ':-' +
+            width +
+            'px;left:' +
+            (i * 100) / count +
+            '%;width:calc(' +
+            100 / count +
+            '% + 0.4px);height:' +
+            width +
+            'px;background:' +
+            color
+          el.append(tile)
+          lines.push(tile)
+        }
+      }
+    }
+  const terrain = pageTerrain(inline, sections, damage.shape)
+  const layout: Measure = (bounds, add, observe, scale, walls) => {
+    terrain(bounds, add, observe, scale, walls)
+    scroll.reset(scale)
+    const platform: typeof add = (el, r) => {
+      scroll.track(el, r)
+      add(el, r)
+    }
+    edges.measure(bounds, platform, observe, scale, walls)
+    content.ledges(platform, scale)
+  }
+  game.pageLayouts.add(layout)
+  const loaded = () => schedule()
+  root.addEventListener('load', loaded, true)
+  function settled(e: Event) {
+    const node = e.target
+    if (node instanceof Element && inline.some((img) => node.contains(img))) schedule()
+  }
   root.addEventListener('transitionend', settled)
   root.addEventListener('animationend', settled)
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
-  const nodes: Text[] = []
-  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-    if (n.textContent?.trim() && !n.parentElement?.closest(exclude)) nodes.push(n as Text)
+  const scrolled = () => {
+    candidates = undefined
+    scroll.move(edges.tiles)
   }
-  // Wrap words once. Measure individual glyphs only when the needle reaches a word.
-  for (const node of nodes) {
-    const children = node.data
-      .split(/(\s+)/u)
-      .filter(Boolean)
-      .map((value) => {
-        if (!value.trim()) return document.createTextNode(value)
-        const word = document.createElement('span')
-        word.textContent = value
-        words.push(word)
-        return word
-      })
-    original.set(node, children)
-    node.replaceWith(...children)
-  }
-  function knock(el: HTMLElement, rect: DOMRect, hit: Hit) {
-    const css = getComputedStyle(el)
+  if (live || content.edges.length) window.addEventListener('scroll', scrolled, { passive: true })
+  function knock(el: HTMLElement | Tile, rect: DOMRect, hit: Hit) {
     const fly = document.createElement('span')
-    fly.textContent = el.textContent
     fly.setAttribute('aria-hidden', 'true')
+    fly.dataset.silkFragment = ''
     fly.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483639;white-space:pre;'
     Object.assign(fly.style, {
       left: rect.left + 'px',
       top: rect.top + 'px',
       width: rect.width + 'px',
       height: rect.height + 'px',
-      font: css.font,
-      lineHeight: rect.height + 'px',
-      color: css.color,
-      background: css.backgroundColor,
     })
+    if (el instanceof HTMLElement) {
+      const css = getComputedStyle(el)
+      fly.textContent = el.textContent
+      Object.assign(fly.style, {
+        font: css.font,
+        lineHeight: rect.height + 'px',
+        color: css.color,
+        background: css.backgroundColor,
+      })
+      el.removeAttribute('data-silk-platform')
+      el.style.visibility = 'hidden'
+      broken.add(el)
+    } else {
+      edges.breakTile(el)
+      fly.style.background = el.color
+    }
     launch(fly, rect.x, hit)
-    el.style.visibility = 'hidden'
-    broken.add(el)
   }
   function launch(fly: HTMLElement, x: number, hit: Hit) {
     document.body.append(fly)
@@ -156,18 +150,21 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
       inFlight.delete(fly)
     }
   }
-  let candidates: HTMLElement[] | undefined
+  let candidates: (Text | HTMLElement)[] | undefined
   const invalidate = (e?: Event) => {
     if (!e || (e as CustomEvent).detail.action === 'attack') damage.beginSwing()
     candidates = undefined
   }
   const strike = (e: Event) => {
     const hit = (e as CustomEvent<Hit>).detail
-    candidates ??= words.filter((word) => {
-      const r = word.getBoundingClientRect()
-      return r.bottom >= 0 && r.top <= innerHeight
-    })
-    const hits = new Map<HTMLElement, DOMRect>()
+    candidates ??= [...content.visible()]
+    const hits = new Map<HTMLElement | Tile, DOMRect>()
+    // Side strips stop a run and take slash damage. A downward attack
+    // rebounds on the cap, not on an artificial seam between wall tiles.
+    for (const tile of edges.tiles) {
+      if (tile.vertical && hit.dy === 1) continue
+      if (overlaps(tile.rect, hit)) hits.set(tile, tile.rect)
+    }
     const origin = hit.from ?? hit
     const distance = (p: Point) => Math.hypot(p.x - origin.x, p.y - origin.y)
     for (const tile of lines) {
@@ -177,7 +174,15 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
     }
     const targets = damage.contacts(images, hit)
     const tiles = new Set(hits.keys())
-    const near = candidates.filter((word) => overlaps(word.getBoundingClientRect(), hit))
+    const near: HTMLElement[] = []
+    for (const item of candidates) {
+      if (!item.isConnected || !Array.from(content.rects(item)).some((r) => overlaps(r, hit)))
+        continue
+      if (item instanceof Text) {
+        const wrapped = content.wrap(item)
+        candidates.push(...wrapped)
+      } else near.push(item)
+    }
     for (const word of near) {
       if (!word.children.length) {
         word.replaceChildren(
@@ -200,7 +205,7 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
     // and order intersections along the actual tip path, including sideways motion.
     let contact: Point | null = null
     if (hit.dy === 1) {
-      let target: HTMLElement | undefined
+      let target: HTMLElement | Tile | undefined
       let offset = Infinity
       for (const [el, rect] of hits) {
         const point = hit.contact(rect)
@@ -231,21 +236,56 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
     let letters = 0
     for (const [el, rect] of hits) {
       if (!tiles.has(el)) letters++
-      el.removeAttribute('data-silk-platform')
       knock(el, rect, hit)
     }
     for (const [img, { rect, point }] of targets) damage.shatter(img, rect, hit, point)
-    if (letters) hit.impact('letter', letters)
-    if (hits.size > letters || targets.size) {
-      hit.impact('break')
-      game.refresh()
+    if (letters) {
+      game.debug.invalidate()
+      hit.impact('letter', letters)
     }
+    if (hits.size > letters || targets.size) hit.impact('break')
+    if (hits.size > letters || targets.size) game.refresh()
+    else if (live && letters) schedule()
     if (contact) hit.bounce(contact)
   }
+  function outline(path: Path2D) {
+    function box(r: DOMRect) {
+      if (r.width && r.height && r.bottom >= 0 && r.top <= innerHeight)
+        path.rect(r.left, r.top, r.width, r.height)
+    }
+    for (const word of content.visible()) {
+      if (word instanceof HTMLElement && word.children.length) {
+        for (const glyph of word.children)
+          if (!broken.has(glyph as HTMLElement)) box(glyph.getBoundingClientRect())
+      } else for (const r of content.rects(word)) box(r)
+    }
+    for (const el of lines) if (!broken.has(el)) box(el.getBoundingClientRect())
+    for (const tile of edges.tiles) box(tile.rect)
+    for (const image of images) {
+      if (!image.isConnected || getComputedStyle(image).visibility !== 'visible') continue
+      const r = image.getBoundingClientRect()
+      if (!r.width || !r.height || r.bottom < 0 || r.top > innerHeight) continue
+      const shape = damage.shape(image)
+      if (!shape) box(image instanceof HTMLImageElement ? imageRect(image, r) : r)
+      else
+        for (const poly of shape)
+          for (const ring of poly) {
+            for (const [i, [x, y]] of ring.entries()) {
+              const px = r.left + x * r.width,
+                py = r.top + y * r.height
+              if (i === 0) path.moveTo(px, py)
+              else path.lineTo(px, py)
+            }
+            path.closePath()
+          }
+    }
+  }
+  game.debug.outlines.add(outline)
   function restore() {
     for (const el of inFlight) el.remove()
     inFlight.clear()
     for (const el of broken) el.style.visibility = ''
+    edges.restore()
     damage.restore()
     broken.clear()
     for (const tile of lines) tile.setAttribute('data-silk-platform', '')
@@ -258,6 +298,9 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
   return {
     restore,
     dispose() {
+      game.debug.outlines.delete(outline)
+      content.dispose()
+      window.removeEventListener('scroll', scrolled)
       game.pageLayouts.delete(layout)
       root.removeEventListener('load', loaded, true)
       root.removeEventListener('transitionend', settled)
@@ -266,10 +309,6 @@ export function playground(game: CharacterRuntime, root: HTMLElement) {
       game.element.removeEventListener('silk-strike', strike)
       game.element.removeEventListener('silk-action', invalidate)
       restore()
-      for (const [node, children] of original) {
-        children[0].parentNode?.insertBefore(node, children[0])
-        for (const child of children) child.parentNode?.removeChild(child)
-      }
       for (const line of lines) line.remove()
       for (const cleanup of cleanups) cleanup()
       game.refresh()

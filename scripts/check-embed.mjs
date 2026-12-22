@@ -21,14 +21,18 @@ async function inspect(page, host, extension) {
   page.setDefaultTimeout(6500)
   const char = page.locator(host)
   await expect(char).toHaveCount(1)
-  await expect(page.locator('main p span').first()).toBeVisible()
+  if (extension)
+    await expect(page.locator('main p')).toHaveText('A solitary red thread in the garden.')
+  else await expect(page.locator('main p span').first()).toBeVisible()
   await page.locator('input[aria-label="Notes"]').fill('We can type')
   await page.waitForFunction((host) => {
     const root = document.querySelector(host)?.shadowRoot
     const c = root?.querySelector('canvas')
     return (
       c &&
-      root.querySelector('#character').getBoundingClientRect().bottom >= innerHeight - 1 &&
+      (root.querySelector('#character').getBoundingClientRect().bottom >= innerHeight - 1 ||
+        (host === '[data-hornet-extension]' &&
+          root.querySelector('#character').getBoundingClientRect().top > 0)) &&
       c
         .getContext('2d')
         .getImageData(0, 0, c.width, c.height)

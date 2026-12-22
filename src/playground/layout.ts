@@ -7,6 +7,7 @@ export class PageLayout {
   world: World = { width: 0, height: 0, platforms: [], ceilings: [] }
   scale = 1
   dirty = true
+  live = false
   private observed = new Set<Element>()
   readonly adapters = new Set<Measure>()
   private platformNodes: Element[] = []
@@ -89,7 +90,7 @@ export class PageLayout {
     this.platformNodes = []
     const platforms: Surface[] = []
     const add = (el: Element, r: Surface) => {
-      if (r.right <= r.left || r.top <= 0 || el === floor) return
+      if (r.right <= r.left || r.top <= 0 || el === floor || (this.live && r.top < body)) return
       this.platformNodes.push(el)
       platforms.push(r)
       if (
@@ -112,7 +113,7 @@ export class PageLayout {
       width: pageWidth / s,
       height: bottom,
       viewHeight: h / s,
-      entryToFloor: !limit && pageHeight > h,
+      entryToFloor: !this.live && !limit && pageHeight > h,
       platforms,
       walls,
       ceilings: ceilings

@@ -7,7 +7,7 @@ export type Surface = {
   section?: 'top' | 'bottom'
   imageEdge?: 'top' | 'bottom'
 }
-export type ImageWall = { x: number; top: number; bottom: number; side: 1 | -1 }
+export type ImageWall = { x: number; top: number; bottom: number; side: 1 | -1; rail?: boolean }
 export type World = {
   walls?: ImageWall[]
   width: number

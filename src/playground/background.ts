@@ -3,6 +3,7 @@
 export function detachBackground(host: HTMLElement) {
   const css = getComputedStyle(host)
   const layer = document.createElement('span')
+  layer.dataset.silkFragment = ''
   layer.setAttribute('aria-hidden', 'true')
   layer.style.cssText =
     'position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;'

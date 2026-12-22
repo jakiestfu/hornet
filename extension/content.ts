@@ -16,11 +16,7 @@ if (!scope.hornetRemove && !document.querySelector('hornet-character')) {
   }
   try {
     game.connectedCallback()
-    // Keep the overlay available on applications without rewriting their UI.
-    const article = document.querySelector<HTMLElement>('article,main,[role=main]')
-    if (article && !article.isContentEditable && !article.closest('[role=application]')) {
-      page = game.playground(article)
-    }
+    page = game.playground(document.body, true)
   } catch (error) {
     scope.hornetRemove()
     throw error

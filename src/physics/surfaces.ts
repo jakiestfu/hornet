@@ -39,9 +39,18 @@ export function approachingFloor(w: World, actor: Body, dropTime: number) {
 
 // Image sides catch an approach from outside. Dropping through the top
 // leaves the interior open so the player can walk off the lower platform.
-export function imageSide(w: World, actor: Point, side: number, reach = 0, from = actor.x) {
+export function imageSide(
+  w: World,
+  actor: Point & { held?: ReadonlySet<string>; wall?: number },
+  side: number,
+  reach = 0,
+  from = actor.x,
+) {
   let closest: ImageWall | undefined
   for (const wall of w.walls ?? []) {
+    // A shaded sidebar has no physical border to break. Hold Up to catch
+    // that edge, otherwise the player can run through to reach its contents.
+    if (wall.rail && !actor.held?.has('up') && actor.wall !== wall.side) continue
     if ((side && side !== wall.side) || actor.y <= wall.top || actor.y > wall.bottom) continue
     // A narrow gutter can fit Hornet's center without fitting her full width.
     if ((wall.side === 1 ? wall.x : w.width - wall.x) < radius) continue

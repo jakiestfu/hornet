@@ -547,3 +547,21 @@ nav a:focus-visible {
   background: #c62841;
   color: white;
 }
+
+#debug-legend:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--subtle);
+  font-size: 11px;
+  padding: 2px 0 6px;
+}
+#debug-legend span::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  background: var(--swatch);
+  border-radius: 2px;
+}

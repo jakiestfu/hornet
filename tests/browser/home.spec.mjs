@@ -358,7 +358,7 @@ test('saved bookmark runs across origins, toggles off and restores original mark
   await page.route('http://another.test/', (r) =>
     r.fulfill({
       contentType: 'text/html',
-      body: '<main><h1>Title</h1><p>Hello Hornet</p><input value="test"></main>',
+      body: '<main style="margin-top:150px"><h1>Title</h1><p>Hello Hornet</p><input value="test"></main>',
     }),
   )
   await page.goto('http://another.test/')
@@ -369,7 +369,11 @@ test('saved bookmark runs across origins, toggles off and restores original mark
     }, bookmark)
   await launch()
   await expect(page.locator('hornet-character[data-hornet-bookmark]')).toHaveCount(1)
-  await expect(page.locator('main p span')).toHaveCount(2)
+  // Live sites keep their own text nodes until the first hit.
+  expect(await page.locator('main').innerHTML()).toEqual(original)
+  await expect
+    .poll(() => page.locator('hornet-character').evaluate((g) => g.world.platforms.length))
+    .toBeGreaterThan(0)
   await launch()
   await expect(page.locator('hornet-character')).toHaveCount(0)
   expect(await page.locator('main').innerHTML()).toEqual(original)

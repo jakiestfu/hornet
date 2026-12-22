@@ -1,3 +1,4 @@
+import { debugColors } from '../render/debug'
 import { bindingEditor } from './rebind'
 import { saveSound } from '../input/preferences'
 import { owner } from '../input/bindings'
@@ -149,6 +150,17 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
     bank.volume = n / 100
     saveSound(bank.enabled, bank.volume)
   })
+  const debug = checkbox('debug', 'Debug hitboxes', (checked) => {
+    host.debug.enabled = checked
+    host.debug.invalidate()
+    legend.hidden = !checked
+    position()
+  })
+  const legend = make('div', config, 'debug-legend')
+  for (const [label, color] of Object.entries(debugColors)) {
+    const item = make('span', legend, '', label)
+    item.style.setProperty('--swatch', color)
+  }
   const tools = make('fieldset', config, 'tools')
   make('legend', tools, '', 'Tools')
   const grip = checkbox('grip', 'Cling Grip', (checked) => (host.clingGrip = checked), tools)
@@ -231,6 +243,8 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
     grip.checked = host.clingGrip
     anklets.checked = host.player.silkspeedAnklets
     pad.checked = host.gamepad
+    debug.checked = host.debug.enabled
+    legend.hidden = !debug.checked
     status()
     selectTab(tab === 'controls')
     // Move the live canvas into the top layer so only the page dims.
@@ -310,6 +324,7 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
   dismiss.onclick = close
   return {
     trigger,
+    surface,
     status,
     controls,
     bindings,

@@ -1,3 +1,4 @@
+import { DebugOverlay } from './render/debug'
 import { loadSound, saveSound } from './input/preferences'
 import { playground } from './playground/playground'
 import { PageLayout } from './playground/layout'
@@ -25,6 +26,7 @@ import { Painter } from './render/paint'
 
 export class CharacterRuntime {
   readonly player = new Controller()
+  readonly debug = new DebugOverlay()
   readonly paint = new Painter()
   paused = false
   readonly sounds = new AudioBank()
@@ -164,8 +166,9 @@ export class CharacterRuntime {
     if (this.panel.dialog.open && tab !== undefined) this.panel.selectTab(tab)
     if (!this.paused) this.inputs.apply(actions)
   }
-  playground(root: HTMLElement) {
-    return playground(this, root)
+  playground(root: HTMLElement, live = false) {
+    this.layout.live = live
+    return playground(this, root, live)
   }
   private clearShake() {
     this.shake.clear()
@@ -212,6 +215,7 @@ export class CharacterRuntime {
   refresh() {
     if (!this.element.isConnected) return
     this.lastAnchor = ''
+    this.debug.invalidate()
     this.layout.measure(
       this.element,
       this.player,
@@ -391,5 +395,19 @@ export class CharacterRuntime {
     const dy = m.holdingApex && m.y === soarReach ? 0 : this.shiftY
     c.translate((this.shiftX - scrollX) / this.scale, (dy - scrollY) / this.scale)
     this.paint.draw(c, m, this.clock)
+    if (this.debug.enabled) {
+      c.save()
+      if (this.panel.dialog.open) {
+        const r = this.panel.surface.getBoundingClientRect()
+        c.setTransform(1, 0, 0, 1, 0, 0)
+        c.beginPath()
+        c.rect(0, 0, c.canvas.width, c.canvas.height)
+        const ratio = this.ratio / this.scale
+        c.rect(r.left * ratio, r.top * ratio, r.width * ratio, r.height * ratio)
+        c.clip('evenodd')
+      }
+      this.debug.draw(c, m, this.world, this.scale, this.ratio / this.scale, this.shiftX, dy)
+      c.restore()
+    }
   }
 }
