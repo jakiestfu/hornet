@@ -3,11 +3,17 @@ import { test, expect } from '@playwright/test'
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     window.pad = {
+      index: 0,
       connected: false,
       mapping: 'standard',
       id: 'Xbox Wireless Controller',
       axes: [0, 0, 0, 0],
-      buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
+      buttons: Array.from({ length: 17 }, () => ({
+        pressed: false,
+        get value() {
+          return Number(this.pressed)
+        },
+      })),
     }
     Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] })
     window.hornet = () => document.querySelector('hornet-character')
@@ -145,7 +151,7 @@ test('compact editor handles escape, clear, move and storage denial', async ({ p
   await page.keyboard.press('Escape')
   await expect(slot(page, 'attack')).toHaveText('J')
   await slot(page, 'attack').click()
-  await button(page, 'Clear').click()
+  await button(page, 'Clear Slash primary').click()
   await expect(page.locator('#edit-actions')).toContainText('Storage blocked')
   await slot(page, 'attack').click()
   await page.keyboard.press('Space')
@@ -170,4 +176,56 @@ test('an empty saved layout can always be reset from the move list', async ({ pa
   await button(page, 'Reset').click()
   await button(page, 'Done').click()
   await expect(page.locator('#diagram > svg')).toHaveAccessibleName(/Slash, J/)
+})
+
+test('Keyline diagram labels capture, cancel and swap keys without replacing alternate slots', async ({
+  page,
+}) => {
+  await page.goto('/#moves')
+  const slash = page.locator('#diagram [data-rebind="attack:0"]')
+  await slash.click()
+  await expect(slash).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('Escape')
+  await expect(slash).toHaveAttribute('aria-pressed', 'false')
+  await slash.press('Enter')
+  await page.keyboard.press('f')
+  await expect(page.locator('#slash-key')).toHaveText('F')
+  await expect(page.locator('#diagram > svg')).toHaveAccessibleName(/Slash, F/)
+  await page.locator('#diagram [data-rebind="jump:0"]').click()
+  await page.keyboard.press('f')
+  await button(page, 'Swap').click()
+  await expect(page.locator('#slash-key')).toHaveText('Space')
+  await page.locator('#diagram [data-rebind="move:1"]').click()
+  await expect(slot(page, 'left', 1)).toBeFocused()
+  await slot(page, 'left', 1).click()
+  await page.keyboard.press('h')
+  await button(page, 'Done').click()
+  await page.reload()
+  const map = await page.evaluate(() => hornet().runtime.inputs.bindings)
+  expect(map.left.codes).toEqual(['KeyA', 'KeyH'])
+  expect(map.jump.codes).toEqual(['KeyF'])
+  expect(map.attack.codes).toEqual(['Space'])
+  expect(map.attack.buttons).toEqual(['west'])
+})
+
+test('gamepad diagram edits a single slot and releases the captured button before resuming', async ({
+  page,
+}) => {
+  await page.goto('/#moves')
+  await page.evaluate(() => (pad.connected = true))
+  await expect(page.locator('#device')).toContainText('Xbox')
+  const alternate = page.locator('#diagram [data-rebind="clawline:1"]')
+  await alternate.click()
+  await page.evaluate(() => (pad.buttons[3].pressed = true))
+  await expect
+    .poll(() => page.evaluate(() => hornet().runtime.inputs.bindings.clawline.buttons))
+    .toEqual(['lt', 'north'])
+  await page.locator('#diagram [data-rebind="attack:0"]').click()
+  await page.evaluate(() => (pad.axes[2] = -1))
+  await expect
+    .poll(() => page.evaluate(() => hornet().runtime.inputs.bindings.attack.buttons))
+    .toEqual(['rs:left'])
+  await page.keyboard.press('Escape')
+  await expect(page.locator('hornet-character dialog')).not.toBeVisible()
+  expect(await held(page, 'attack')).toBe(false)
 })

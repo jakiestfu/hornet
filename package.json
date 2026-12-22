@@ -4,7 +4,7 @@
   "private": true,
   "homepage": "https://jakiestfu.github.io/hornet/",
   "repository": "github:jakiestfu/hornet",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "main": "./dist/npm/hornet.js",
   "files": [
     "dist/npm/hornet.js",
@@ -38,7 +38,7 @@
   },
   "dependencies": {
     "fflate": "0.8.2",
-    "keyline-ui": "0.5.0",
+    "keyline-ui": "0.8.0",
     "polygon-clipping": "0.15.7"
   }
 }

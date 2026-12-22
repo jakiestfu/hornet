@@ -1,3 +1,4 @@
+import { mount, type RebindRequest, type RebindState } from 'keyline-ui'
 import {
   actions,
   assign,
@@ -6,12 +7,11 @@ import {
   validInput,
   type Bindings,
   type Control,
-  type Device,
 } from '../input/bindings'
-import { pressedInputs } from '../input/gamepad'
+import { connectedPad, stickDirection } from '../input/gamepad'
 import { saveBindings } from '../input/preferences'
 import type { CharacterRuntime } from '../runtime'
-import { inputName, labels } from './controls'
+import { device as profile, inputName, labels, padBinding } from './controls'
 
 export function bindingEditor(
   host: CharacterRuntime,
@@ -26,13 +26,13 @@ export function bindingEditor(
   const message = document.createElement('span')
   message.role = 'status'
   root.append(grid, bar)
-  root.hidden = true
-  let device: Device = 'codes'
-  let target: { action: Control; slot: number; button: HTMLButtonElement } | undefined
-  let listening = false
+  grid.hidden = bar.hidden = true
+  let preview: ReturnType<typeof mount> | undefined
+  const slots: (() => void)[] = []
+  let waiting = false
   let confirming = false
-  let neutral = false
   let saved = true
+  const device = () => (host.padName ? 'buttons' : 'codes')
 
   function button(text: string, click: () => void) {
     const el = document.createElement('button')
@@ -44,143 +44,182 @@ export function bindingEditor(
   function prompt(text: string, ...choices: HTMLButtonElement[]) {
     message.textContent = text
     bar.replaceChildren(message, ...choices)
-    layout()
+    bar.hidden = !text
   }
   const reset = button('Reset controls', () => {
-    confirming = true
-    prompt(
-      'Reset keyboard and gamepad controls?',
-      cancel,
-      button('Reset', () => save(bindings)),
-    )
-    cancel.focus()
+    confirm('Reset keyboard and gamepad controls?', 'Reset', bindings)
   })
-  const cancel = button('Cancel', () => idle())
+  const cancel = button('Cancel', idle)
   function idle() {
-    const focus = target?.button ?? (confirming ? reset : undefined)
-    target?.button.removeAttribute('aria-pressed')
-    target = undefined
-    listening = confirming = false
-    prompt(
-      saved ? 'Select a slot to change it.' : 'Storage blocked. Changes last until reload.',
-      reset,
-    )
-    focus?.focus({ preventScroll: true })
+    confirming = false
+    const warning = saved ? '' : 'Storage blocked. Changes last until reload.'
+    if (grid.hidden) prompt(warning)
+    else prompt(warning || 'Select a slot to change it.', reset)
   }
   function save(map: Bindings) {
     host.inputs.bindings = map
     saved = saveBindings(map)
     host.element.dispatchEvent(new CustomEvent('silk-controls'))
-    refresh()
+    if (!grid.hidden) for (const refresh of slots) refresh()
     idle()
+    layout()
   }
-  function update(code?: string) {
-    if (!target) return
-    const { action, slot } = target
+  function confirm(text: string, operation: string, map: Bindings) {
+    confirming = true
+    prompt(
+      text,
+      cancel,
+      button(operation, () => save(map)),
+    )
+    cancel.focus({ preventScroll: true })
+    layout()
+  }
+
+  // Keyline replaces a whole binding. Each ID addresses just one of Hornet's
+  // two slots. Keep the other slot and ask before swapping an occupied input.
+  function onRebind(request: RebindRequest) {
+    const [id, index] = request.id.split(':')
+    const action = actions.find((action) => action === id)
+    if (!action || request.device !== (host.padName ? 'gamepad' : 'keyboard')) return
+    const slot = Number(index)
+    const type = device()
     const map = host.inputs.bindings
-    const other = code && owner(map, device, code)
-    const next = assign(map, device, action, slot, code)
-    if (code && other && other !== action) {
-      listening = false
-      const operation = map[action][device][slot] ? 'Swap' : 'Move'
-      prompt(
+    const code =
+      request.device === 'keyboard'
+        ? request.code
+        : (request.gamepad.button ?? stickDirection(connectedPad(), request.gamepad.stick))
+    if (!code || !validInput(type, code)) return
+    const other = owner(map, type, code)
+    const next = assign(map, type, action, slot, code)
+    if (other && other !== action) {
+      confirm(
         inputName(code, host.padName) + ' is assigned to ' + labels[other] + '.',
-        cancel,
-        button(operation, () => save(next)),
+        map[action][type][slot] ? 'Swap' : 'Move',
+        next,
       )
-      cancel.focus()
     } else save(next)
   }
-  function refresh() {
-    for (const el of grid.querySelectorAll('button')) {
-      const action = el.dataset.control as Control
-      const slot = Number(el.dataset.slot)
-      const code = host.inputs.bindings[action][device][slot]
-      const name = code ? inputName(code, host.padName) : 'Unassigned'
-      el.textContent = code ? name : '+'
-      el.title = name
-      el.setAttribute('aria-label', labels[action] + (slot ? ' alternate, ' : ' primary, ') + name)
+
+  function onRebindChange(state: RebindState | null) {
+    waiting = !!state
+    if (!state) {
+      if (host.padName) host.inputs.suppressHeldPad()
+      idle()
+      return
     }
+    // A grouped movement label needs a direction before it can be rebound.
+    if (state.id.startsWith('move:')) {
+      start()
+      grid.querySelector<HTMLButtonElement>('[data-slot="' + state.id.split(':')[1] + '"]')?.focus()
+      return
+    }
+    confirming = false
+    prompt(
+      state.label +
+        (host.padName ? ' · Press a button or tilt a stick.' : ' · Press a key.') +
+        ' Esc to cancel.',
+    )
   }
-  function start() {
-    device = host.padName ? 'buttons' : 'codes'
-    root.hidden = false
-    toggle.textContent = 'Done'
-    grid.replaceChildren()
-    grid.scrollTop = 0
+
+  function listen(action: Control, slot: number, el: HTMLButtonElement) {
+    const code = host.inputs.bindings[action][device()][slot]
+    const id = action + ':' + slot
+    const label = labels[action]
+    const binding = host.padName && code ? padBinding(code, label) : { label, code: code || '…' }
+    const caption = el.textContent
+    const cap = document.createElement('span')
+    try {
+      preview = mount(cap, [{ ...binding, id }], {
+        ...profile(code ? host.padName : ''),
+        mode: 'list',
+        ink: 'currentColor',
+        labels: false,
+        rebind: { hint: false },
+        onRebind,
+        onRebindChange(state) {
+          el.setAttribute('aria-pressed', String(!!state))
+          if (!state) {
+            preview?.destroy()
+            preview = undefined
+            el.textContent = caption
+          }
+          onRebindChange(state)
+        },
+      })
+    } catch (error) {
+      if (!(error instanceof TypeError)) throw error
+      prompt('This page blocks Keyline. Try the browser extension.', reset)
+      return
+    }
+    el.replaceChildren(code ? cap : '…')
+    preview.beginRebind(id)
+  }
+
+  function createSlots() {
     for (const action of actions) {
       const row = document.createElement('div')
       row.append(labels[action])
       for (const slot of [0, 1]) {
-        const el = button('', () => {
-          target?.button.removeAttribute('aria-pressed')
-          target = { action, slot, button: el }
-          el.setAttribute('aria-pressed', 'true')
-          el.focus({ preventScroll: true })
-          listening = true
-          confirming = false
-          const choices = [cancel]
-          if (host.inputs.bindings[action][device][slot])
-            choices.unshift(button('Clear', () => update()))
-          prompt(
-            device === 'buttons' ? 'Press a button or tilt a stick.' : 'Press a key.',
-            ...choices,
-          )
-        })
+        const cell = document.createElement('span')
+        const el = button('', () => listen(action, slot, el))
         el.dataset.control = action
         el.dataset.slot = String(slot)
-        row.append(el)
+        const clear = button('×', () => {
+          save(assign(host.inputs.bindings, device(), action, slot))
+          el.focus()
+        })
+        const name = labels[action] + (slot ? ' alternate' : ' primary')
+        clear.setAttribute('aria-label', 'Clear ' + name)
+        slots.push(() => {
+          const code = host.inputs.bindings[action][device()][slot]
+          el.title = code ? inputName(code, host.padName) : 'Unassigned'
+          el.textContent = code ? inputName(code, host.padName, true) : '+'
+          el.setAttribute('aria-label', name + ', ' + el.title)
+          clear.hidden = !code
+        })
+        cell.append(el, clear)
+        row.append(cell)
       }
       grid.append(row)
     }
-    refresh()
+  }
+  function start() {
+    grid.hidden = false
+    toggle.textContent = 'Done'
+    grid.scrollTop = 0
+    if (!slots.length) createSlots()
+    for (const refresh of slots) refresh()
     idle()
+    layout()
   }
   function stop() {
-    if (root.hidden) return
-    if (device === 'buttons') host.inputs.suppressHeldPad()
-    target = undefined
-    listening = confirming = neutral = false
-    root.hidden = true
+    preview?.destroy()
+    if (host.padName && !grid.hidden) host.inputs.suppressHeldPad()
+    grid.hidden = bar.hidden = true
+    confirming = waiting = false
     toggle.textContent = 'Rebind'
   }
   toggle.onclick = () => {
-    if (root.hidden) start()
+    if (grid.hidden) start()
     else {
       stop()
       layout()
     }
   }
   function escape() {
-    if (!target && !confirming) return false
+    if (!confirming) return false
     idle()
     return true
   }
-  function keydown(e: KeyboardEvent) {
-    if (e.key === 'Escape' && escape()) {
-      e.preventDefault()
-      e.stopPropagation()
-      return
-    }
-    if (!listening || device !== 'codes' || e.code === 'Tab' || e.metaKey) return
-    if (e.target !== target?.button && (e.code === 'Enter' || e.code === 'Space')) return
-    e.preventDefault()
-    e.stopPropagation()
-    if (!e.repeat && validInput(device, e.code)) update(e.code)
-  }
-  function poll(pad: Gamepad | null) {
-    if (!pad || device !== 'buttons') return
-    const pressed = pressedInputs(pad, true)
-    if (neutral && listening && pressed.size === 1) update([...pressed][0])
-    neutral = !pressed.size
-  }
   return {
     get active() {
-      return !root.hidden
+      return !grid.hidden
     },
+    get busy() {
+      return waiting || confirming || !grid.hidden
+    },
+    callbacks: { onRebind, onRebindChange },
     stop,
     escape,
-    keydown,
-    poll,
   }
 }

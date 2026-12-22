@@ -1,6 +1,6 @@
 import { loadBindings } from './preferences.ts'
 import { owner } from './bindings.ts'
-import { pressedInputs, readPad } from './gamepad.ts'
+import { connectedPad, pressedInputs, readPad } from './gamepad.ts'
 import type { Controller, Action } from '../controller'
 
 // Combine keyboard, manual and gamepad actions, keeping menu edges independent
@@ -74,18 +74,8 @@ export class PlayerInput {
     this.waitForRelease = true
   }
   poll(enabled: boolean, lastName: string, paused: boolean) {
-    let pad: Gamepad | null = null
     const active = !document.hidden && document.hasFocus()
-    if (enabled && active) {
-      try {
-        pad =
-          Array.from(navigator.getGamepads?.() ?? []).find(
-            (g) => g?.connected && g.mapping === 'standard',
-          ) ?? null
-      } catch {
-        /* A cross-origin iframe may not have gamepad permission. */
-      }
-    }
+    const pad = enabled && active ? connectedPad() : null
     // Losing focus releases held buttons without changing the displayed layout.
     const name = !active && enabled ? lastName : pad ? pad.id || 'Controller' : ''
     if (this.waitForRelease && (!pad || !pressedInputs(pad).size)) this.waitForRelease = false

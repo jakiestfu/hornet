@@ -482,7 +482,7 @@ nav a:focus-visible {
   font-size: 12px;
   font-weight: 650;
 }
-#slots {
+#slots:not([hidden]) {
   display: grid;
   gap: 6px 22px;
   margin: 8px -5px 2px;
@@ -506,8 +506,15 @@ nav a:focus-visible {
   align-items: center;
   gap: 5px;
 }
+#slots > div > span {
+  display: flex;
+  align-items: center;
+  border-radius: 7px;
+  background: var(--line);
+  min-width: 0;
+}
 #slots button {
-  border: 1px solid var(--line);
+  min-width: 0;
   padding: 6px 3px;
   border-radius: 7px;
   font-size: 12px;
@@ -516,8 +523,19 @@ nav a:focus-visible {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-#slots button:not([title='Unassigned']) {
-  background: var(--line);
+#slots [data-control] {
+  flex: 1;
+}
+#slots [data-control] + button {
+  padding-inline: 6px;
+}
+#slots svg {
+  display: block;
+  margin: auto;
+  height: 15px;
+  max-width: 100%;
+}
+#slots [data-control]:not([title='Unassigned']) {
   color: var(--foreground);
 }
 #slots button:hover,
@@ -529,7 +547,7 @@ nav a:focus-visible {
   outline: 2px solid #ed3c51;
   outline-offset: 0;
 }
-#edit-actions {
+#edit-actions:not([hidden]) {
   display: flex;
   align-items: center;
   gap: 6px;

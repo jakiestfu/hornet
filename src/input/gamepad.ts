@@ -2,13 +2,35 @@ import { buttons } from 'keyline-ui'
 import { actions, axes, bindings, type Bindings } from './bindings.ts'
 import type { Action } from '../controller'
 
-// Capture uses a higher threshold so stick drift won't assign a direction.
-export function pressedInputs(pad: Gamepad, capture = false) {
+export function connectedPad() {
+  try {
+    return (
+      Array.from(navigator.getGamepads?.() ?? []).find(
+        (g) => g?.connected && g.mapping === 'standard',
+      ) ?? null
+    )
+  } catch {
+    // Cross-origin embeds can lack gamepad permission.
+    return null
+  }
+}
+
+// Keyline identifies stick movement. Bind its dominant axis independently
+// of the other directions and of clicking the same stick.
+export function stickDirection(pad: Gamepad | null, stick: 'left' | 'right') {
+  if (!pad) return
+  const x = stick === 'left' ? 0 : 2
+  const i = Math.abs(pad.axes[x + 1]) > Math.abs(pad.axes[x]) ? x + 1 : x
+  const value = pad.axes[i]
+  if (Math.abs(value) >= 0.35) return axes[i][value < 0 ? 0 : 1]
+}
+
+export function pressedInputs(pad: Gamepad) {
   const pressed = new Set<string>()
   for (let i = 0; i < buttons.length; i++) if (pad.buttons[i]?.pressed) pressed.add(buttons[i])
   for (let i = 0; i < axes.length; i++) {
     const value = pad.axes[i] ?? 0
-    const threshold = capture ? 0.7 : i % 2 ? 0.45 : 0.35
+    const threshold = i % 2 ? 0.45 : 0.35
     if (Math.abs(value) > threshold) pressed.add(axes[i][value < 0 ? 0 : 1])
   }
   return pressed

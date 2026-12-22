@@ -13,3 +13,7 @@ Drag the red **hornet.ts** button from the install page to your bookmarks bar. C
 [Run locally](https://jakiestfu.github.io/hornet/docs/#development) · [Embed on your site](https://jakiestfu.github.io/hornet/docs/#embed) · [Browser extension](https://jakiestfu.github.io/hornet/docs/#browser-extension) · [Sources](docs/references.md)
 
 Unofficial fan project. [MIT](LICENSE) covers the code. Silksong characters, artwork, and audio © Team Cherry.
+
+## AI usage
+
+This project was developed with Codex as a coding collaborator, contributing to implementation, refactoring, testing, and documentation. A human maintainer directed the work, made design decisions, and reviewed the output. The project's direction and responsibility for released changes remain with its human maintainer.

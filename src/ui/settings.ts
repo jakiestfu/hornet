@@ -65,15 +65,15 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
   device.setAttribute('aria-live', 'polite')
   const switchView = make('button', heading, 'switch-view')
   const rebind = make('button', heading, 'rebind', 'Rebind')
+  const diagram = make('div', bindings, 'diagram')
+  const list = make('dl', bindings, 'move-list')
   const editor = bindingEditor(host, make('div', bindings, 'editor'), rebind, () => {
     list.replaceChildren()
     position()
   })
-  const diagram = make('div', bindings, 'diagram')
-  const list = make('dl', bindings, 'move-list')
   switchView.setAttribute('aria-controls', 'diagram move-list')
   let preferList = false
-  const viewer = createDiagram(diagram)
+  const viewer = createDiagram(diagram, editor.callbacks)
   switchView.onclick = () => {
     preferList = !preferList
     position()
@@ -201,7 +201,7 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
   input('options').onclick = () => selectTab(false)
   input('controls').onclick = () => selectTab(true)
   dialog.onkeydown = (e) => {
-    if (editor.active) return editor.keydown(e)
+    if (editor.busy) return
     if (
       !e.repeat &&
       !e.metaKey &&

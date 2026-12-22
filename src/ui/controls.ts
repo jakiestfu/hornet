@@ -10,7 +10,7 @@ import {
 import { actions, bindings, type Bindings, type Control } from '../input/bindings'
 import type { Action } from '../controller'
 
-function device(padName: string): Options {
+export function device(padName: string): Options {
   if (!padName) return { device: 'keyboard' }
   const pad = identifyGamepad(padName)
   return { device: 'gamepad', controller: pad.match === 'fallback' ? 'xbox' : pad.profile }
@@ -32,7 +32,7 @@ export const labels: Record<Control, string> = {
   menu: 'Settings',
 }
 
-function padBinding(code: string, label: string): Binding {
+export function padBinding(code: string, label: string): Binding {
   if (code.includes(':')) {
     const [side, direction] = code.split(':')
     return {
@@ -43,13 +43,14 @@ function padBinding(code: string, label: string): Binding {
   return { label, gamepad: { button: code as (typeof padButtons)[number] } }
 }
 
-export function inputName(code: string, padName: string) {
+export function inputName(code: string, padName: string, compact = false) {
   if (code.includes(':')) {
     const [stick, direction] = code.split(':')
     return (stick === 'ls' ? 'L' : 'R') + ' stick ' + direction
   }
   const binding = padName ? padBinding(code, 'Input') : { label: 'Input', code }
   const action = describeControls([binding], device(padName)).actions[0]
+  if (compact && code.startsWith('Arrow')) return action.inputs[0].legend
   return action.available
     ? action.instruction.replace(/ button$/, '')
     : action.inputs[0]?.name || code
@@ -69,18 +70,21 @@ function diagramBindings(pad: boolean, map: Bindings): Binding[] {
   const moves: Binding[] = []
   const grouped = defaultDirections(map, pad)
   if (grouped) {
-    if (pad) moves.push({ label: 'Move / aim', gamepad: { stick: 'left' } })
+    if (pad) moves.push({ id: 'move:1', label: 'Move / aim', gamepad: { stick: 'left' } })
     else
       for (const slot of [0, 1])
-        moves.push({ label: 'Move', codes: directionKeys.map((id) => map[id].codes[slot]) })
+        moves.push({
+          id: 'move:' + slot,
+          label: 'Move',
+          codes: directionKeys.map((id) => map[id].codes[slot]),
+        })
   }
   for (const id of actions) {
     const direction = grouped && directionKeys.some((key) => id === key)
-    if (pad) {
-      for (const code of map[id].buttons)
-        if (!direction || !code.includes(':')) moves.push(padBinding(code, labels[id]))
-    } else if (!direction) {
-      for (const code of map[id].codes) moves.push({ label: labels[id], code })
+    for (const [slot, code] of map[id][pad ? 'buttons' : 'codes'].entries()) {
+      if (direction && (!pad || code.includes(':'))) continue
+      const binding = pad ? padBinding(code, labels[id]) : { label: labels[id], code }
+      moves.push({ ...binding, id: id + ':' + slot })
     }
   }
   return moves
@@ -106,7 +110,10 @@ function theme(padName: string, light: boolean): Options {
 
 // Hornet owns device selection. Keyline listens for live presses only while
 // the diagram is visible, so closing the dialog also stops its gamepad poll.
-export function createDiagram(root: HTMLElement) {
+export function createDiagram(
+  root: HTMLElement,
+  editing: Pick<Options, 'onRebind' | 'onRebindChange'>,
+) {
   let view: ReturnType<typeof mount> | undefined
   let currentPad = ''
   let currentLight = false
@@ -125,6 +132,8 @@ export function createDiagram(root: HTMLElement) {
       ...theme(padName, light),
       mode: pad ? 'full' : 'fitted',
       interactive: true,
+      rebind: { hint: false },
+      ...editing,
       layout: '75',
       labelLayout: pad ? 'columns' : 'spatial',
       labelScale: pad ? 1.55 : 1.15,

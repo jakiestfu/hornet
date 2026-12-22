@@ -158,10 +158,7 @@ export class CharacterRuntime {
       this.element.dispatchEvent(new CustomEvent('silk-gamepad', { detail: !!name }))
     }
     this.activation.poll(pad, active, pressed)
-    if (this.panel.editor.active) {
-      this.panel.editor.poll(pad)
-      return
-    }
+    if (this.panel.editor.busy) return
     if (toggle) this.panel.toggle()
     if (this.panel.dialog.open && tab !== undefined) this.panel.selectTab(tab)
     if (!this.paused) this.inputs.apply(actions)

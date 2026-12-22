@@ -12,8 +12,8 @@ importers:
         specifier: 0.8.2
         version: 0.8.2
       keyline-ui:
-        specifier: 0.5.0
-        version: 0.5.0(playwright@1.65.2)
+        specifier: 0.8.0
+        version: 0.8.0(playwright@1.65.2)
       polygon-clipping:
         specifier: 0.15.7
         version: 0.15.7
@@ -1251,8 +1251,8 @@ packages:
   jsonc-parser@3.3.1:
     resolution: {integrity: sha512-HUgH65KyejrUFPvHFPbqOY0rsFip3Bo5wb4ngvdi1EpCYWUQDC5V+Y7mZws+DLkr4M//zQJoanu1SP+87Dv1oQ==}
 
-  keyline-ui@0.5.0:
-    resolution: {integrity: sha512-dKRBcij7SNn+P58y6d700Gn1DwoCLLBDVkheuPhKAl6llYO/6WiTC7bJYxNXG34PvINCFsnArJ++0B839A85cw==}
+  keyline-ui@0.8.0:
+    resolution: {integrity: sha512-ZrNlzWmqdmLywsOwEylcyonDuZH9LxzdQ7pNKfs94J5kIMJ9MIGOmtlwavFnh1YOj+3dlLIFyVf1D+/rJdnKCg==}
     hasBin: true
     peerDependencies:
       '@fontsource-variable/inter': ^5.2.0
@@ -2793,7 +2793,7 @@ snapshots:
 
   jsonc-parser@3.3.1: {}
 
-  keyline-ui@0.5.0(playwright@1.65.2):
+  keyline-ui@0.8.0(playwright@1.65.2):
     optionalDependencies:
       playwright: 1.65.2
 
