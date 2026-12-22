@@ -4,7 +4,7 @@
   "private": true,
   "homepage": "https://jakiestfu.github.io/hornet/",
   "repository": "github:jakiestfu/hornet",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "main": "./dist/npm/hornet.js",
   "files": [
     "dist/npm/hornet.js",
@@ -26,6 +26,7 @@
     "test:browser": "npm run build && playwright test",
     "test:embed": "npm run build && node scripts/check-embed.mjs",
     "test:stress": "HORNET_RUNS=50000 node --test tests/input-sequences.test.mjs",
+    "bench:images": "npm run build && node scripts/benchmark-images.mjs",
     "verify:assembly": "node scripts/verify-assembly.mjs"
   },
   "devDependencies": {

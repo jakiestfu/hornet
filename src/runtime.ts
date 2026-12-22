@@ -2,6 +2,7 @@ import { DebugOverlay } from './render/debug'
 import { loadSound, Preferences, saveSound } from './input/preferences'
 import { playground } from './playground/playground'
 import { PageLayout } from './playground/layout'
+import type { Outline } from './playground/fracture'
 import localSounds from 'local-sounds'
 import { AudioBank } from './audio/bank'
 import { PlayerInput } from './input/player-input'
@@ -32,6 +33,9 @@ export class CharacterRuntime {
   paused = false
   readonly sounds = new AudioBank()
   readonly panel: ReturnType<typeof settings>
+  get performanceMode() {
+    return this.preferences.values.performanceMode ?? false
+  }
   get clingGrip() {
     return this.element.hasAttribute('cling-grip')
   }
@@ -59,6 +63,10 @@ export class CharacterRuntime {
   }
   get pageLayouts() {
     return this.layout.adapters
+  }
+  updateImage(el: HTMLImageElement, shape: Outline) {
+    this.debug.invalidate()
+    return this.layout.updateImage(el, shape)
   }
   private canvas = document.createElement('canvas')
   private ctx = this.canvas.getContext('2d')!

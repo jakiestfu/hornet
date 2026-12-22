@@ -80,10 +80,13 @@ export function pageContent(root: HTMLElement, live: boolean, changed: () => voi
       if (fresh && node instanceof HTMLImageElement) {
         inline.push(node)
         images.push(node)
+        visibility?.observe(node)
       } else if (fresh) {
         const css = getComputedStyle(node)
-        if (css.backgroundImage.includes('url(')) images.push(node)
-        else if (node === root || node.matches(blocks)) sections.push(node)
+        if (css.backgroundImage.includes('url(')) {
+          images.push(node)
+          visibility?.observe(node)
+        } else if (node === root || node.matches(blocks)) sections.push(node)
         if (
           (live &&
             css.height &&
@@ -133,6 +136,7 @@ export function pageContent(root: HTMLElement, live: boolean, changed: () => voi
       for (const group of [images, inline, sections, edges]) {
         for (let i = group.length - 1; i >= 0; i--)
           if (!group[i].isConnected) {
+            visibility?.unobserve(group[i])
             known.delete(group[i])
             group.splice(i, 1)
           }
@@ -155,6 +159,9 @@ export function pageContent(root: HTMLElement, live: boolean, changed: () => voi
       if (!root.contains(el) && !el.closest(protectedContent)) sections.push(el)
   }
 
+  function* nearbyImages() {
+    for (const image of images) if (!distant.has(image)) yield image
+  }
   function* visible() {
     for (const group of [text, words])
       for (const item of group) {
@@ -248,5 +255,5 @@ export function pageContent(root: HTMLElement, live: boolean, changed: () => voi
       for (const child of children) child.parentNode?.removeChild(child)
     }
   }
-  return { images, inline, sections, edges, visible, wrap, rects, ledges, dispose }
+  return { nearbyImages, inline, sections, edges, visible, wrap, rects, ledges, dispose }
 }

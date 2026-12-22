@@ -2,12 +2,14 @@ import type { Surface, ImageWall } from '../controller'
 import { crossings, type Outline } from './fracture.ts'
 
 type Box = Required<Pick<Surface, 'top' | 'bottom' | 'left' | 'right'>>
+export type ImageGeometry = { box: Box; visible: Box; walls: ImageWall[] }
 export type Measure = (
   bounds: (el: Element) => Box,
   add: (el: Element, surface: Surface) => void,
   observe: Set<Element>,
   scale: number,
   walls: ImageWall[],
+  geometry: Map<HTMLImageElement, ImageGeometry>,
 ) => void
 
 // The image may extend beyond a cropped link or sit inside a letterboxed box.
@@ -103,7 +105,7 @@ export function pageTerrain(
   sections: HTMLElement[],
   outline: (el: HTMLElement) => Outline | undefined,
 ): Measure {
-  return (bounds, add, observe, scale, walls) => {
+  return (bounds, add, observe, scale, walls, geometry) => {
     for (const image of images) {
       if (image.hasAttribute('data-silk-platform')) continue
       observe.add(image)
@@ -128,6 +130,7 @@ export function pageTerrain(
         bottom: r.bottom + (crop.bottom - raw.bottom) / scale,
       }
       const edges = imageEdges(r, visible, outline(image))
+      geometry.set(image, { box: r, visible, walls: edges.walls })
       for (const platform of edges.platforms) add(image, platform)
       walls.push(...edges.walls)
     }

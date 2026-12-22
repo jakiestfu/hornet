@@ -39,6 +39,7 @@ export function saveSound(enabled: boolean, volume: number) {
 
 const toggles = [
   'gamepad',
+  'performanceMode',
   'debug',
   'clingGrip',
   'silkspeedAnklets',

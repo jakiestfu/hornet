@@ -233,3 +233,96 @@ for (const [kind, markup] of [
     },
   )
 }
+
+test('performance mode clears flying debris and keeps inline and background damage', async ({
+  page,
+}) => {
+  await page.waitForFunction(() => m.grounded)
+  await page.locator('#character').click()
+  const mode = page.getByRole('checkbox', { name: 'Performance mode' })
+  await expect(mode).not.toBeChecked()
+  const chips = page.locator('body > [data-silk-fragment]')
+  const strike = (x, y) =>
+    page.evaluate(
+      ([x, y]) => {
+        g.dispatchEvent(new CustomEvent('silk-action', { detail: { action: 'attack' } }))
+        g.dispatchEvent(
+          new CustomEvent('silk-strike', {
+            detail: { x, y, dx: 1, dy: 0, radius: 40, impact() {} },
+          }),
+        )
+      },
+      [x, y],
+    )
+  await page.evaluate(() => scrollTo(0, 0))
+  await strike(150, 450)
+  await expect(chips.first()).toBeAttached()
+  await mode.check()
+  await expect(chips).toHaveCount(0)
+  await strike(300, 321)
+  await strike(950, 440)
+  await expect(page.locator('main img')).toHaveCSS('clip-path', /^polygon/)
+  expect(
+    await page.evaluate(() => g.world.platforms.filter((p) => p.imageEdge === 'top').length),
+  ).toBe(2)
+  await expect(page.locator('.photo > span')).toHaveCSS('clip-path', /^polygon/)
+  await expect(chips).toHaveCount(0)
+  await mode.uncheck()
+  await strike(390, 470)
+  await expect(chips.first()).toBeAttached()
+})
+
+test('image strikes patch only the cut edges and debris loads leave the terrain cached', async ({
+  page,
+}) => {
+  await page.evaluate(async () => {
+    // The bookmarklet listens for image loads on the whole body, including shards.
+    g.remove()
+    window.g = document.createElement('hornet-character')
+    g.setAttribute('data-hornet-bookmark', '')
+    g.setAttribute('playground', 'body')
+    document.body.append(g)
+    g.paused = true
+    scrollTo(0, 0)
+    // Let the initial image load and ResizeObserver deliveries settle.
+    for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame)
+    g.refresh()
+    window.before = g.world
+    const strike = (x, y) => {
+      g.dispatchEvent(new CustomEvent('silk-action', { detail: { action: 'attack' } }))
+      g.dispatchEvent(
+        new CustomEvent('silk-strike', { detail: { x, y, dx: 1, dy: 0, radius: 40, impact() {} } }),
+      )
+    }
+    const random = Math.random
+    Math.random = () => 0.5
+    strike(240, 321)
+    strike(102, 450)
+    Math.random = random
+  })
+  await page.evaluate(async () => {
+    const chips = [...document.querySelectorAll('img[data-silk-fragment]')]
+    if (!chips.length) throw Error('Expected textured shards')
+    await Promise.all(chips.map((chip) => chip.decode()))
+    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
+  })
+  const result = await page.evaluate(() => {
+    const cached = g.world
+    const tops = cached.platforms.filter((p) => p.imageEdge === 'top')
+    const sides = cached.walls.filter((w) => w.side === 1)
+    g.refresh()
+    return {
+      reused: before === cached,
+      platforms: tops.length,
+      sides: sides.length,
+      edges: [cached.platforms, cached.walls],
+      measured: [g.world.platforms, g.world.walls],
+    }
+  })
+  expect(result.reused).toBe(true)
+  expect(result.platforms).toBe(2)
+  expect(result.sides).toBe(2)
+  expect(result.edges).toEqual(result.measured)
+  await page.evaluate(() => g.restore())
+  await expect(page.locator('img[data-silk-fragment]')).toHaveCount(0)
+})

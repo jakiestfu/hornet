@@ -213,9 +213,13 @@ export function fracture(
     ]
     if (flake.every(([x, y]) => x > 0 && x < 1 && y > 0 && y < 1)) holes.push([flake])
   }
+  // Only flying debris needs the outline of the detached pixels.
+  let removed: Outline | undefined
   return {
     remaining: clipping.difference(shape, holes),
-    removed: clipping.intersection(shape, holes),
+    get removed() {
+      return (removed ??= clipping.intersection(shape, holes))
+    },
   }
 }
 
@@ -268,9 +272,26 @@ export type Debris = {
   bottom: number
   age: number
 }
-export function advance(d: Debris, w: World, dt: number) {
+const gravity = 1600
+
+// A single sweep of the page for the whole cloud. Recompute from live
+// positions each frame so sticky ledges and newly broken surfaces stay valid.
+export function debrisFloors(pieces: Iterable<Debris>, w: World, dt: number) {
+  if (w.platforms.length < 64) return w.platforms
+  let top = Infinity,
+    bottom = -Infinity
+  for (const d of pieces) {
+    const vy = d.vy + gravity * dt
+    if (vy <= 0) continue
+    top = Math.min(top, d.y + d.bottom)
+    bottom = Math.max(bottom, d.y + vy * dt + d.bottom)
+  }
+  return w.platforms.filter((s) => top <= s.top + 0.01 && s.top <= bottom)
+}
+
+export function advance(d: Debris, w: World, dt: number, floors = w.platforms) {
   d.age += dt
-  d.vy += 1600 * dt
+  d.vy += gravity * dt
   d.vx *= Math.exp(-0.65 * dt)
   d.angle += d.spin * dt
   d.x += d.vx * dt
@@ -278,7 +299,7 @@ export function advance(d: Debris, w: World, dt: number) {
   d.y += d.vy * dt
   if (d.vy <= 0) return
   let floor = w.height
-  for (const s of w.platforms) {
+  for (const s of floors) {
     if (d.x >= s.left && d.x <= s.right && last <= s.top + 0.01) floor = Math.min(floor, s.top)
   }
   if (d.y + d.bottom >= floor) {

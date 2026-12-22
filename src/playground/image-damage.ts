@@ -4,6 +4,7 @@ import { overlaps, type Hit } from './hit'
 import { detachBackground } from './background'
 import {
   advance,
+  debrisFloors,
   durability,
   imageContact,
   diveContact,
@@ -23,6 +24,7 @@ export function imageDamage(game: {
   readonly scale: number
   readonly world: World
   readonly paused: boolean
+  readonly performanceMode: boolean
 }) {
   const imageState = new Map<
     HTMLElement,
@@ -40,11 +42,23 @@ export function imageDamage(game: {
   const debris = new Map<HTMLElement, Debris & { life: number }>()
   let frame = 0,
     last = 0
+  function clearDebris() {
+    cancelAnimationFrame(frame)
+    frame = 0
+    for (const piece of debris.keys()) piece.remove()
+    debris.clear()
+  }
   function tumble(now: number) {
+    if (game.performanceMode) return clearDebris()
     const dt = game.paused ? 0 : Math.min(0.05, (now - last) / 1000)
     last = now
+    const floors = debrisFloors(debris.values(), game.world, dt)
+    // Reading scroll offsets after changing a piece's style can force layout.
+    const left = scrollX,
+      top = scrollY,
+      size = game.scale
     for (const [piece, d] of debris) {
-      advance(d, game.world, dt)
+      advance(d, game.world, dt, floors)
       const progress = d.age / d.life
       if (progress >= 1) {
         piece.remove()
@@ -52,7 +66,7 @@ export function imageDamage(game: {
         continue
       }
       const scale = 1 - 0.82 * progress ** 2
-      piece.style.transform = `translate(${d.x * game.scale - scrollX}px,${d.y * game.scale - scrollY}px) rotate(${d.angle}deg) scale(${scale})`
+      piece.style.transform = `translate(${d.x * size - left}px,${d.y * size - top}px) rotate(${d.angle}deg) scale(${scale})`
       piece.style.opacity = String(Math.min(1, (1 - progress) * 4))
       // A brief glint on the separating edges, with no flash on the intact image.
       if (d.age < 0.09) piece.style.filter = `brightness(${1 + 1.6 * (1 - d.age / 0.09) ** 2})`
@@ -65,19 +79,52 @@ export function imageDamage(game: {
     const state = imageState.get(img)!
     if (!(img instanceof HTMLImageElement)) state.background ??= detachBackground(img)
     const layer = state.background?.layer ?? img
-    const css = getComputedStyle(img)
     const scale = game.scale
     const angle = Math.atan2(hit.dy, hit.dx)
     const damage = Math.min(state.health, state.damage)
     state.health -= damage
     if (state.health > 64) state.damage = Math.min(16, state.damage + 1)
-    const { remaining, removed } =
+    const cut =
       state.health > 0
         ? fracture(state.shape, rect, contact, angle, scale)
         : { remaining: [], removed: state.shape }
-    state.shape = remaining
-    const finishing = !remaining.length
+    state.shape = cut.remaining
+    if (!game.performanceMode) {
+      scatter(img, rect, hit, contact, cut.removed, damage, !cut.remaining.length)
+    }
+    if (state.shape.length) layer.style.clipPath = remainder(state.shape)
+    else {
+      layer.style.visibility = 'hidden'
+      if (!state.background) img.removeAttribute('data-silk-platform')
+    }
+    return cut.remaining
+  }
+  function scatter(
+    img: HTMLElement,
+    rect: DOMRect,
+    hit: Hit,
+    contact: Point,
+    removed: Outline,
+    damage: number,
+    finishing: boolean,
+  ) {
+    const state = imageState.get(img)!
+    const css = getComputedStyle(img)
+    const scale = game.scale
     const fragments = splinters(removed, rect, damage * 3)
+    const group = document.createDocumentFragment()
+    const left = scrollX,
+      top = scrollY
+    const paint = {
+      ...state.background?.paint,
+      width: rect.width + 'px',
+      height: rect.height + 'px',
+      objectFit: css.objectFit,
+      maskImage: css.maskImage,
+      maskComposite: css.maskComposite,
+      mixBlendMode: css.mixBlendMode,
+      objectPosition: css.objectPosition,
+    }
     for (const cell of fragments) {
       const piece = state.background ? document.createElement('span') : new Image()
       if (piece instanceof HTMLImageElement && img instanceof HTMLImageElement)
@@ -85,25 +132,18 @@ export function imageDamage(game: {
       piece.dataset.silkFragment = ''
       piece.setAttribute('aria-hidden', 'true')
       const p = pixel(cell.center, rect)
-      const x = (p.x + scrollX) / scale,
-        y = (p.y + scrollY) / scale
+      const x = (p.x + left) / scale,
+        y = (p.y + top) / scale
       piece.style.cssText =
         'position:fixed;pointer-events:none;z-index:2147483639;max-width:none;margin:0;'
-      Object.assign(piece.style, state.background?.paint, {
+      Object.assign(piece.style, paint, {
         left: rect.left - p.x + 'px',
         top: rect.top - p.y + 'px',
-        width: rect.width + 'px',
-        height: rect.height + 'px',
-        objectFit: css.objectFit,
-        maskImage: css.maskImage,
-        maskComposite: css.maskComposite,
-        mixBlendMode: css.mixBlendMode,
-        objectPosition: css.objectPosition,
         clipPath: 'polygon(' + cell.vertices.map(percent).join(',') + ')',
         transformOrigin: percent(cell.center),
         transform: 'translate(' + p.x + 'px,' + p.y + 'px)',
       })
-      document.body.append(piece)
+      group.append(piece)
       // Fast slivers follow the slash. Heavier chips tumble out of the cut,
       // stay visible through the first bounce and settle at different times.
       const angle = Math.atan2(p.y - contact.y, p.x - contact.x) + (Math.random() - 0.5) * 0.6
@@ -123,18 +163,14 @@ export function imageDamage(game: {
         age: 0,
       })
     }
+    document.body.append(group)
     if (!frame) {
       last = performance.now()
       frame = requestAnimationFrame(tumble)
     }
-    if (state.shape.length) layer.style.clipPath = remainder(state.shape)
-    else {
-      layer.style.visibility = 'hidden'
-      if (!state.background) img.removeAttribute('data-silk-platform')
-    }
   }
 
-  function contacts(images: HTMLElement[], hit: Hit) {
+  function contacts(images: Iterable<HTMLElement>, hit: Hit) {
     const targets = new Map<HTMLElement, { rect: DOMRect; point: Point; center: Point }>()
     for (const img of images) {
       if (struck.has(img) || imageState.get(img)?.shape.length === 0) continue
@@ -169,10 +205,7 @@ export function imageDamage(game: {
     return targets
   }
   function restore() {
-    cancelAnimationFrame(frame)
-    frame = 0
-    for (const piece of debris.keys()) piece.remove()
-    debris.clear()
+    clearDebris()
     for (const [img, state] of imageState) {
       if (state.background) {
         state.background.restore()

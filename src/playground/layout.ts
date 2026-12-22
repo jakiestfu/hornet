@@ -1,6 +1,7 @@
 import type { Controller, Point, Surface, World, ImageWall } from '../controller'
 import { body, clamp, radius } from '../physics/motion'
-import type { Measure } from './terrain'
+import { imageEdges, type ImageGeometry, type Measure } from './terrain'
+import type { Outline } from './fracture'
 
 // Keep the DOM anchors and observer lifetime with the world they describe.
 export class PageLayout {
@@ -11,6 +12,7 @@ export class PageLayout {
   private observed = new Set<Element>()
   readonly adapters = new Set<Measure>()
   private platformNodes: Element[] = []
+  private images = new Map<HTMLImageElement, ImageGeometry>()
   private resizeObserver = new ResizeObserver(() => {
     this.dirty = true
   })
@@ -36,6 +38,30 @@ export class PageLayout {
     this.resizeObserver.disconnect()
     this.observed.clear()
     this.platformNodes = []
+    this.images.clear()
+  }
+  // A clip-path cut changes the image perimeter but leaves page layout intact.
+  // Keep the platform-to-DOM correspondence for the next resize or reflow.
+  updateImage(el: HTMLImageElement, shape: Outline) {
+    const source = this.images.get(el)
+    const { platforms, walls } = this.world
+    if (this.dirty || !source || !walls) return false
+    const wallStart = source.walls.length ? walls.indexOf(source.walls[0]) : -1
+    if (source.walls.length && wallStart < 0) return false
+    const next = imageEdges(source.box, source.visible, shape)
+    const start = this.platformNodes.indexOf(el)
+    if (start >= 0) {
+      let end = start + 1
+      while (this.platformNodes[end] === el) end++
+      const spans = next.platforms.filter((r) => r.top > 0 && (!this.live || r.top >= body))
+      platforms.splice(start, end - start, ...spans)
+      this.platformNodes.splice(start, end - start, ...spans.map(() => el))
+    }
+    if (wallStart >= 0) {
+      walls.splice(wallStart, source.walls.length, ...next.walls)
+      source.walls = next.walls
+    }
+    return true
   }
   measure(element: HTMLElement, m: Controller, size: number, shake?: Point) {
     const onFloor = m.grounded && Math.abs(m.y - this.world.height) < 0.01
@@ -105,7 +131,8 @@ export class PageLayout {
     }
     for (const el of surfaces) add(el, bounds(el))
     const walls: ImageWall[] = []
-    for (const layout of this.adapters) layout(bounds, add, observed, s, walls)
+    this.images.clear()
+    for (const layout of this.adapters) layout(bounds, add, observed, s, walls, this.images)
     for (const el of this.observed) if (!observed.has(el)) this.resizeObserver.unobserve(el)
     for (const el of observed) if (!this.observed.has(el)) this.resizeObserver.observe(el)
     this.observed = observed

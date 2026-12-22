@@ -155,6 +155,12 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
     bank.volume = n / 100
     saveSound(bank.enabled, bank.volume)
   })
+  const performanceMode = checkbox('performance-mode', 'Performance mode', (performanceMode) => {
+    preferences.save({ performanceMode })
+  })
+  const description = 'Images still break without flying debris.'
+  performanceMode.parentElement!.title = description
+  performanceMode.setAttribute('aria-description', description)
   const debug = checkbox('debug', 'Debug hitboxes', (checked) => {
     host.debug.enabled = checked
     preferences.save({ debug: checked })
@@ -259,6 +265,7 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
     grip.checked = host.clingGrip
     anklets.checked = host.player.silkspeedAnklets
     pad.checked = host.gamepad
+    performanceMode.checked = host.performanceMode
     debug.checked = host.debug.enabled
     legend.hidden = !debug.checked
     status()

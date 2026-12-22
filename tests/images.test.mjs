@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { imageEdges } from '../src/playground/terrain.ts'
 import {
+  advance,
+  debrisFloors,
   crossings,
   imageContact,
   intact,
@@ -15,6 +17,37 @@ const box = { left: 35, top: 300, right: 235, bottom: 460 }
 const photo = { left: 0, top: 0, width: 800, height: 600 }
 const center = { x: 400, y: 300 }
 const fixed = () => 0.5
+
+test('shared debris floor checks preserve every bounce as ledges move', () => {
+  const world = {
+    height: 1200,
+    platforms: Array.from({ length: 300 }, (_, i) => ({
+      top: 30 + i * 7,
+      left: (i % 5) * 30,
+      right: (i % 5) * 30 + 90,
+    })),
+  }
+  const pieces = Array.from({ length: 48 }, (_, i) => ({
+    x: 50 + i * 3,
+    y: 120 + i * 4,
+    vx: 100 - i * 4,
+    vy: i * 24 - 500,
+    age: 0,
+    angle: 0,
+    spin: i * 5,
+    bottom: i % 13,
+  }))
+  const reference = structuredClone(pieces)
+  for (let tick = 0; tick < 65; tick++) {
+    const dt = [0, 1 / 60, 1 / 30, 0.05][tick % 4]
+    world.platforms[tick].top += 14
+    const floors = debrisFloors(pieces, world, dt)
+    assert.ok(floors.length < world.platforms.length)
+    for (const d of pieces) advance(d, world, dt, floors)
+    for (const d of reference) advance(d, world, dt)
+    assert.deepEqual(pieces, reference)
+  }
+})
 
 test('an impact splits only the wall it crosses, including when cropped', () => {
   const crop = { left: 45, top: 315, right: 223, bottom: 443 }

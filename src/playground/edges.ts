@@ -1,6 +1,7 @@
 import { sidebars } from './content'
 import type { scrollTracking } from './scroll'
 import type { Measure } from './terrain'
+import type { Hit } from './hit'
 
 type Side = 'left' | 'right' | 'top' | 'bottom'
 export type Tile = {
@@ -24,6 +25,17 @@ export function pageEdges(
     { old: string; priority: string; empty: boolean; holes: Map<string, string> }
   >()
   const tiles: Tile[] = []
+  // One broad check per border, using the same rects that scroll tracking moves.
+  const strips: { first: number; end: number }[] = []
+  function* nearby(hit: Hit) {
+    const from = hit.from?.y ?? hit.y
+    const top = Math.min(from, hit.y) - hit.radius
+    const bottom = Math.max(from, hit.y) + hit.radius
+    for (const { first, end } of strips) {
+      if (tiles[first].rect.top > bottom || tiles[end - 1].rect.bottom < top) continue
+      for (let i = first; i < end; i++) yield tiles[i]
+    }
+  }
   function breakTile(tile: Tile) {
     const { element: el } = tile
     let state = cuts.get(el)
@@ -52,6 +64,7 @@ export function pageEdges(
   }
   const measure: Measure = (bounds, add, observe, scale, walls) => {
     tiles.length = 0
+    strips.length = 0
     for (const el of elements) {
       if (!el.isConnected) continue
       observe.add(el)
@@ -107,6 +120,7 @@ export function pageEdges(
         const sign = side === 'left' || side === 'top' ? 1 : -1
         const coord = box[side] - (sign < 0 ? width / scale : 0)
         const anchor = vertical ? box.top : box.left
+        const first = tiles.length
         let start = 0
         for (let i = 0; i <= count; i++) {
           const key = side + i
@@ -136,10 +150,11 @@ export function pageEdges(
               : new DOMRect(r.left + offset, sign > 0 ? r.top : r.bottom - width, size, width),
           })
         }
+        if (tiles.length > first) strips.push({ first, end: tiles.length })
       }
       for (let i = firstWall; i < walls.length; i++) scroll.track(el, walls[i])
       for (let i = firstTile; i < tiles.length; i++) scroll.track(el, tiles[i].rect)
     }
   }
-  return { measure, tiles, breakTile, restore }
+  return { measure, tiles, nearby, breakTile, restore }
 }

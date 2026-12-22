@@ -25,7 +25,7 @@ export function playground(game: CharacterRuntime, root: HTMLElement, live = fal
     })
   }
   const content = pageContent(root, live, schedule)
-  const { inline, images, sections } = content
+  const { inline, sections } = content
   const scroll = scrollTracking()
   const edges = pageEdges(content.edges, live, scroll)
   if (!live)
@@ -71,18 +71,21 @@ export function playground(game: CharacterRuntime, root: HTMLElement, live = fal
       }
     }
   const terrain = pageTerrain(inline, sections, damage.shape)
-  const layout: Measure = (bounds, add, observe, scale, walls) => {
-    terrain(bounds, add, observe, scale, walls)
+  const layout: Measure = (bounds, add, observe, scale, walls, geometry) => {
+    terrain(bounds, add, observe, scale, walls, geometry)
     scroll.reset(scale)
     const platform: typeof add = (el, r) => {
       scroll.track(el, r)
       add(el, r)
     }
-    edges.measure(bounds, platform, observe, scale, walls)
+    edges.measure(bounds, platform, observe, scale, walls, geometry)
     content.ledges(platform, scale)
   }
   game.pageLayouts.add(layout)
-  const loaded = () => schedule()
+  const loaded = (e: Event) => {
+    if (e.target instanceof Element && e.target.hasAttribute('data-silk-fragment')) return
+    schedule()
+  }
   root.addEventListener('load', loaded, true)
   function settled(e: Event) {
     const node = e.target
@@ -161,7 +164,7 @@ export function playground(game: CharacterRuntime, root: HTMLElement, live = fal
     const hits = new Map<HTMLElement | Tile, DOMRect>()
     // Side strips stop a run and take slash damage. A downward attack
     // rebounds on the cap, not on an artificial seam between wall tiles.
-    for (const tile of edges.tiles) {
+    for (const tile of edges.nearby(hit)) {
       if (tile.vertical && hit.dy === 1) continue
       if (overlaps(tile.rect, hit)) hits.set(tile, tile.rect)
     }
@@ -172,7 +175,7 @@ export function playground(game: CharacterRuntime, root: HTMLElement, live = fal
       const rect = tile.getBoundingClientRect()
       if (overlaps(rect, hit)) hits.set(tile, rect)
     }
-    const targets = damage.contacts(images, hit)
+    const targets = damage.contacts(content.nearbyImages(), hit)
     const tiles = new Set(hits.keys())
     const near: HTMLElement[] = []
     for (const item of candidates) {
@@ -238,13 +241,18 @@ export function playground(game: CharacterRuntime, root: HTMLElement, live = fal
       if (!tiles.has(el)) letters++
       knock(el, rect, hit)
     }
-    for (const [img, { rect, point }] of targets) damage.shatter(img, rect, hit, point)
+    let remeasure = hits.size > letters
+    for (const [img, { rect, point }] of targets) {
+      const shape = damage.shatter(img, rect, hit, point)
+      if (img instanceof HTMLImageElement && !remeasure) remeasure = !game.updateImage(img, shape)
+      else game.debug.invalidate()
+    }
     if (letters) {
       game.debug.invalidate()
       hit.impact('letter', letters)
     }
     if (hits.size > letters || targets.size) hit.impact('break')
-    if (hits.size > letters || targets.size) game.refresh()
+    if (remeasure) game.refresh()
     else if (live && letters) schedule()
     if (contact) hit.bounce(contact)
   }
@@ -261,7 +269,7 @@ export function playground(game: CharacterRuntime, root: HTMLElement, live = fal
     }
     for (const el of lines) if (!broken.has(el)) box(el.getBoundingClientRect())
     for (const tile of edges.tiles) box(tile.rect)
-    for (const image of images) {
+    for (const image of content.nearbyImages()) {
       if (!image.isConnected || getComputedStyle(image).visibility !== 'visible') continue
       const r = image.getBoundingClientRect()
       if (!r.width || !r.height || r.bottom < 0 || r.top > innerHeight) continue
