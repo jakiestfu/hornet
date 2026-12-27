@@ -74,6 +74,7 @@ export class PageLayout {
     const anchor = this.platformNodes[support]
     const edge = this.world.platforms[support]?.section
     const imageEdge = this.world.platforms[support]?.imageEdge
+    const border = this.world.platforms[support]?.border
     const pageWall =
       m.wall && Math.abs(m.x - (m.wall < 0 ? radius : this.world.width - radius)) < 0.01
     const surfaces = [...document.querySelectorAll('[data-silk-platform]')]
@@ -123,6 +124,7 @@ export class PageLayout {
         el === anchor &&
         r.section === edge &&
         r.imageEdge === imageEdge &&
+        r.border === border &&
         r.top > body &&
         m.x >= r.left &&
         m.x <= r.right
