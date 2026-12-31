@@ -197,3 +197,44 @@ test('a clipped horizontal rule catches a landing and can be chipped and repaire
   await page.evaluate(() => game.restore())
   await expect(hr).toHaveCSS('mask-image', 'none')
 })
+
+// Both rules of one box belong to the same element, so a remeasure must not
+// move Hornet from the rule she stands on to the other one.
+test('striking a word keeps Hornet on the top rule of a bordered box', async ({ page }) => {
+  await page.evaluate(() => {
+    const box = document.createElement('div')
+    box.id = 'box'
+    box.style.cssText =
+      'position:absolute;left:400px;top:400px;width:400px;height:45px;' +
+      'border-top:1px solid gray;border-bottom:1px solid gray'
+    document.querySelector('main').append(box)
+  })
+  await page.waitForTimeout(100)
+  await page.evaluate(() => {
+    game.refresh()
+    place(600, 395)
+  })
+  await page.waitForFunction(() => hero.grounded)
+  const feet = () => page.evaluate(() => hero.y * game.scale)
+  expect(await feet()).toBeCloseTo(400, 0)
+  // Cutting a word above the box remeasures the page, as any live break does.
+  await page.evaluate(() => {
+    const word = document.createElement('b')
+    word.id = 'word'
+    word.textContent = 'Insights'
+    word.style.cssText = `position:absolute;left:${600 + 40 * game.scale}px;top:${400 - 60 * game.scale}px`
+    document.querySelector('main').append(word)
+  })
+  await page.waitForTimeout(100)
+  await page.evaluate(() => {
+    hero.face = 1
+    game.input('attack', true)
+    game.input('attack', false)
+  })
+  await expect
+    .poll(() => page.locator('#word span span[style*="hidden"]').count())
+    .toBeGreaterThan(0)
+  await page.waitForTimeout(500)
+  expect(await feet()).toBeCloseTo(400, 0)
+  await expect(page.locator('#box')).not.toHaveAttribute('style', /mask/)
+})

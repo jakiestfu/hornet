@@ -129,7 +129,14 @@ export function pageEdges(
               const a = anchor + (start * size) / scale,
                 b = anchor + (i * size) / scale
               if (vertical) walls.push({ x: box[side], top: a, bottom: b, side: sign })
-              else add(el, { left: a, right: b, top: coord, bottom: coord + width / scale })
+              else
+                add(el, {
+                  left: a,
+                  right: b,
+                  top: coord,
+                  bottom: coord + width / scale,
+                  border: side as 'top' | 'bottom',
+                })
             }
             start = i + 1
             continue
