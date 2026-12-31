@@ -24,6 +24,7 @@
     "verify:controller": "node scripts/verify-controller.mjs",
     "verify:bind": "node scripts/verify-bind.mjs",
     "test:browser": "npm run build && playwright test",
+    "test:bookmarklet": "playwright test tests/browser/bookmarklet.spec.mjs",
     "test:embed": "npm run build && node scripts/check-embed.mjs",
     "test:stress": "HORNET_RUNS=50000 node --test tests/input-sequences.test.mjs",
     "bench:images": "npm run build && node scripts/benchmark-images.mjs",

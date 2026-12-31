@@ -6,8 +6,8 @@ const production = process.argv.includes('--production')
 const homepage = new URL(JSON.parse(await readFile('package.json', 'utf8')).homepage)
 await build({ site: homepage.origin, base: production ? homepage.pathname : '/' })
 
-// The standalone embed keeps its stable bookmarklet URL. The article is a
-// plain HTML host so it exercises the same embed as a third-party page.
+// Public API for previously saved bookmarks. Keep this exact output path
+// even if the site or bundler changes. See docs/bookmarklet.md.
 const site = 'dist/site'
 await mkdir(site + '/dist', { recursive: true })
 await copyFile(production ? 'dist/npm/hornet.js' : 'dist/hornet.js', site + '/dist/hornet.js')

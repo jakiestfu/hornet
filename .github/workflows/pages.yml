@@ -25,6 +25,10 @@ jobs:
       - name: Install audio encoder
         run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
       - run: npm run build:site
+      - name: Verify saved bookmarks against the Pages artifact
+        run: |
+          npx playwright install --with-deps --only-shell chromium
+          npm run test:bookmarklet
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist/site

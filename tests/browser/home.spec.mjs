@@ -346,41 +346,6 @@ test('Controls can widen for a diagram and switch to a complete list on a phone'
   await expect(diagram).toBeVisible()
 })
 
-test('saved bookmark runs across origins, toggles off and restores original markup', async ({
-  page,
-}) => {
-  await page.goto('/')
-  const bookmark = await page.locator('#bookmark').getAttribute('href')
-  expect(bookmark.startsWith('javascript:')).toBe(true)
-  await page.route('https://jakiestfu.github.io/hornet/dist/hornet.js', (route) =>
-    route.fulfill({ path: 'dist/hornet.js', contentType: 'text/javascript' }),
-  )
-  await page.route('http://another.test/', (r) =>
-    r.fulfill({
-      contentType: 'text/html',
-      body: '<main style="margin-top:150px"><h1>Title</h1><p>Hello Hornet</p><input value="test"></main>',
-    }),
-  )
-  await page.goto('http://another.test/')
-  const original = await page.locator('main').innerHTML()
-  const launch = () =>
-    page.evaluate((url) => {
-      location.href = url
-    }, bookmark)
-  await launch()
-  await expect(page.locator('hornet-character[data-hornet-bookmark]')).toHaveCount(1)
-  // Live sites keep their own text nodes until the first hit.
-  expect(await page.locator('main').innerHTML()).toEqual(original)
-  await expect
-    .poll(() => page.locator('hornet-character').evaluate((g) => g.world.platforms.length))
-    .toBeGreaterThan(0)
-  await launch()
-  await expect(page.locator('hornet-character')).toHaveCount(0)
-  expect(await page.locator('main').innerHTML()).toEqual(original)
-  await launch()
-  await expect(page.locator('hornet-character')).toHaveCount(1)
-})
-
 test('the footer mirrors the header blur on the homepage and docs', async ({ page }) => {
   for (const path of ['/', '/docs/']) {
     await page.goto(path)
