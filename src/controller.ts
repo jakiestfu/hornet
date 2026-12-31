@@ -86,6 +86,7 @@ export class Controller {
   private gripCooldown = 0
   private gripping = false
   floating = false
+  carry: 'hold' | 'rail' | 'up' | 'down' | null = null
   entering = true
   extraJump = true
   canDash = true
@@ -190,12 +191,23 @@ export class Controller {
   get pose() {
     return selectPose(this)
   }
-  reset(world: World) {
+  private resetMotion() {
     Object.assign(this, new Controller(), {
       clingGrip: this.clingGrip,
       silkspeedAnklets: this.silkspeedAnklets,
       vitals: this.vitals,
     })
+  }
+  pickUp() {
+    // Cancel active abilities without refilling air moves or changing tools.
+    const { x, y, face, canDash, canSoar, extraJump } = this
+    this.resetMotion()
+    Object.assign(this, { x, y, face, canDash, canSoar, extraJump })
+    this.entering = false
+    this.carry = 'hold'
+  }
+  reset(world: World) {
+    this.resetMotion()
     this.x = world.width / 2
     this.y = -6
     this.floating = true

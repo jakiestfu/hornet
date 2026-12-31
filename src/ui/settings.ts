@@ -27,6 +27,7 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
   }
   const trigger = make('button', root, 'character')
   trigger.setAttribute('aria-label', 'Hornet settings')
+  trigger.setAttribute('aria-description', 'Click for settings or drag to move Hornet.')
   trigger.setAttribute('aria-haspopup', 'dialog')
   const dialog = make('dialog', root)
   dialog.setAttribute('aria-labelledby', 'title')

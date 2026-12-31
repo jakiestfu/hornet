@@ -27,6 +27,28 @@ function scene(world = empty) {
   return { m, tick, hold, release, tap }
 }
 
+test('picking up cancels an active cast without refreshing spent air moves', () => {
+  const { m, tap, tick } = scene()
+  m.clingGrip = true
+  m.silkspeedAnklets = false
+  tap('jump')
+  tick(18)
+  tap('clawline')
+  assert.equal(m.cast?.kind, 'clawline')
+  m.extraJump = m.canDash = false
+  const { x, y } = m
+  m.pickUp()
+  assert.equal(m.cast, null)
+  assert.deepEqual([m.x, m.y, m.vx, m.vy], [x, y, 0, 0])
+  assert.equal(m.pose, 'hang')
+  assert.deepEqual(m.events, [])
+  assert.deepEqual([m.clingGrip, m.silkspeedAnklets], [true, false])
+  m.carry = null
+  tick()
+  assert.equal(m.pose, 'fall')
+  assert.deepEqual([m.extraJump, m.canDash], [false, false])
+})
+
 test('entry floats onto a ledge, then drops through to the floor', () => {
   const { m, hold, tap, tick } = scene(playground)
   assert.equal(m.y, 480)

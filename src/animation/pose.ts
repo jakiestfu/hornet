@@ -2,6 +2,7 @@ import type { Controller } from '../controller.ts'
 
 // Keep precedence shared by animation, audio and the public pose getter.
 export function selectPose(m: Controller) {
+  if (m.carry) return 'hang'
   if (m.mantle) return 'mantle'
   if (m.binding) return 'bind'
   if (m.dashTime > 0) return 'dash'

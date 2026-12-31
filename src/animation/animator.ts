@@ -3,6 +3,7 @@ import { apexHold, soarReach, fastBind, hunter } from '../physics/motion.ts'
 import { ReboundPicker, reboundClips, reboundPlaying } from './rebound.ts'
 import { clips } from './clips.ts'
 import { soarBodyFrame, soarChargeFrame } from './soar.ts'
+import { RingAnimation } from './ring.ts'
 
 type Clip = keyof typeof clips
 
@@ -46,11 +47,12 @@ function attackFrame(m: Controller): SpriteFrame {
 // A single animator per character preserves transitions and fair rebound selection.
 // Simulation clocks drive abilities. Only locomotion loops use time since pose change.
 export class Animator {
+  private ring = new RingAnimation()
   private rebounds = new ReboundPicker()
   private rebound: ReturnType<ReboundPicker['next']> = 'DownSpikeBounce 1'
   private last = ''
   private changed = 0
-  private transition: 'stop' | 'land' | 'slashRun' | null = null
+  private transition: 'stop' | 'land' | 'slashRun' | 'release' | null = null
   sample(m: Controller, t: number): SpriteFrame {
     const action = m.pose
     const pose =
@@ -68,6 +70,8 @@ export class Animator {
               : null
       if (pose === 'run' && this.last === 'attack' && !m.attackDir.y && !m.wallStrike)
         this.transition = 'slashRun'
+      if (pose === 'hang') this.ring.start(m.face)
+      if (this.last === 'hang' && pose === 'fall') this.transition = 'release'
       if (pose === 'bounce') this.rebound = this.rebounds.next()
       this.last = pose
       this.changed = t
@@ -79,6 +83,8 @@ export class Animator {
       planted: m.grounded && (pose === 'idle' || pose === 'walk' || pose === 'mantleLand'),
     })
     switch (pose) {
+      case 'hang':
+        return this.ring.sample(m.carry!, m.face, age)
       case 'idle':
         if (this.transition === 'land' && age < 14 / 24) return play('land', 24)
         if (this.transition === 'stop' && age < 6 / 15) return play('stop', 15)
@@ -110,6 +116,8 @@ export class Animator {
       case 'jump':
         return play('airborne', 18)
       case 'fall':
+        if (this.transition === 'release' && age < clips.ringEject.length / 24)
+          return { body: frame('ringEject', age, 24), offsetY: age < 1 / 24 ? -82 : -54 }
         if (m.holdingApex) {
           const id = frame('soarRoof', m.soarFallAge, clips.soarRoof.length / apexHold)
           return { body: id, offsetY: 2 * (crown[id] - soarReach) }

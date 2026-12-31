@@ -6,6 +6,7 @@ import type { Outline } from './playground/fracture'
 import localSounds from 'local-sounds'
 import { AudioBank } from './audio/bank'
 import { PlayerInput } from './input/player-input'
+import { characterDrag } from './input/drag'
 import { AudioActivation } from './input/activation'
 import { settings } from './ui/settings'
 import {
@@ -72,6 +73,7 @@ export class CharacterRuntime {
   private ctx = this.canvas.getContext('2d')!
   private frame = 0
   private listeners?: AbortController
+  private drag?: ReturnType<typeof characterDrag>
   private last = 0
   private clock = 0
   private elapsed = 0
@@ -130,7 +132,15 @@ export class CharacterRuntime {
         })
     } else if (!this.sounds.size) this.sounds.enabled = false
     this.activation.listen(signal, this.audioPrompt)
-    this.inputs.listen(signal, () => this.paused || this.panel.dialog.open, this.panel.toggle)
+    this.drag = characterDrag(this, signal, () => {
+      this.clearAction()
+      this.player.pickUp()
+    })
+    this.inputs.listen(
+      signal,
+      () => this.paused || !!this.player.carry || this.panel.dialog.open,
+      this.panel.toggle,
+    )
     window.addEventListener(
       'blur',
       () => {
@@ -175,7 +185,7 @@ export class CharacterRuntime {
       this.element.dispatchEvent(new CustomEvent('silk-gamepad', { detail: !!name }))
     }
     this.activation.poll(pad, active, pressed)
-    if (this.panel.editor.busy) return
+    if (this.panel.editor.busy || this.player.carry) return
     if (toggle) this.panel.toggle()
     if (this.panel.dialog.open && tab !== undefined) this.panel.selectTab(tab)
     if (!this.paused) this.inputs.apply(actions)
@@ -216,12 +226,16 @@ export class CharacterRuntime {
     this.shiftX = x
     this.shiftY = y
   }
-  reset() {
+  private clearAction() {
     this.paint.contact = undefined
     this.paint.particles.clear()
     this.clearShake()
     this.inputs.clear()
     this.sounds.stop()
+  }
+  reset() {
+    this.drag?.cancel()
+    this.clearAction()
     this.player.reset(this.world)
     this.follow()
     this.last = 0
@@ -339,13 +353,19 @@ export class CharacterRuntime {
     if (this.layout.dirty) this.refresh()
     this.poll()
     if (this.paused) {
+      this.drag?.cancel()
       this.clearShake()
       this.inputs.clear()
       this.draw()
       return
     }
-    this.elapsed += dt
     this.clock += dt
+    if (this.player.carry) {
+      this.drag?.update(dt)
+      this.draw()
+      return
+    }
+    this.elapsed += dt
     const m = this.player
     const prevX = m.x,
       prevY = m.y
@@ -380,6 +400,7 @@ export class CharacterRuntime {
     const show =
       this.sounds.size > 0 &&
       (!this.sounds.enabled || this.sounds.suspended || !this.sounds.volume) &&
+      !m.carry &&
       !this.panel.dialog.open &&
       x > 0 &&
       x < innerWidth &&

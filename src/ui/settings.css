@@ -42,8 +42,13 @@ input {
   height: 105px;
   transform-origin: top left;
   pointer-events: auto;
-  touch-action: manipulation;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
   border-radius: 36px;
+}
+#character.dragging {
+  cursor: grabbing;
 }
 #unlock {
   position: absolute;

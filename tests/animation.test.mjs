@@ -4,6 +4,39 @@ import { Controller, hunter, step } from '../src/controller.ts'
 import { Animator } from '../src/animation/animator.ts'
 import { clips } from '../src/animation/clips.ts'
 
+test('grabbing, sliding, reversing, looking and releasing use the ring sequences', () => {
+  const m = new Controller()
+  const animator = new Animator()
+  const sample = (t) => animator.sample(m, t).body
+  m.pickUp()
+  assert.equal(sample(0), clips.ringGrab[0])
+  assert.equal(sample(0.5), clips.ringGrab[12])
+  assert.equal(sample(2), clips.ringGrab[12])
+  m.carry = 'rail'
+  assert.equal(sample(3), clips.ringRail[6])
+  assert.equal(sample(3.25), clips.ringRail[12])
+  m.face = -1
+  assert.equal(sample(4), clips.ringTurn[0])
+  assert.equal(sample(4.06), clips.ringTurn[1])
+  assert.equal(sample(4.25), clips.ringRail[6])
+  m.carry = 'hold'
+  assert.equal(sample(5), clips.ringDrop[0])
+  m.carry = 'up'
+  assert.equal(sample(6), clips.ringLookUp[0])
+  assert.equal(sample(6.5), clips.ringLookUp[6])
+  m.carry = 'hold'
+  assert.equal(sample(7), clips.ringLookUpEnd[0])
+  m.carry = 'down'
+  assert.equal(sample(8), clips.ringLookDown[0])
+  assert.equal(sample(8.5), clips.ringLookDown[6])
+  m.carry = 'hold'
+  assert.equal(sample(9), clips.ringLookDownEnd[0])
+  m.carry = null
+  assert.equal(sample(10), clips.ringEject[0])
+  assert.equal(sample(10.05), clips.ringEject[1])
+  assert.ok(clips.airborne.includes(sample(10.12)))
+})
+
 test('a landing and a running stop use distinct planted transitions', () => {
   const animator = new Animator()
   const m = new Controller()
