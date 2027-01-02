@@ -55,6 +55,15 @@ export function validBindings(value: unknown): value is Bindings {
   return true
 }
 
+export function sameBindings(a: Bindings, b: Bindings) {
+  function sameSlots(left: string[], right: string[]) {
+    return left.length === right.length && left.every((code, i) => code === right[i])
+  }
+  return actions.every(
+    (id) => sameSlots(a[id].codes, b[id].codes) && sameSlots(a[id].buttons, b[id].buttons),
+  )
+}
+
 export function owner(map: Bindings, device: Device, code: string) {
   return actions.find((action) => map[action][device].includes(code))
 }

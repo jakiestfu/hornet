@@ -478,97 +478,188 @@ nav a:focus-visible {
 #device {
   margin-right: auto;
 }
-#rebind,
-#edit-actions button {
-  flex: none;
-  padding: 5px 9px;
-  border-radius: 7px;
-  background: var(--line);
-  font-size: 12px;
-  font-weight: 650;
-}
-#slots:not([hidden]) {
-  display: grid;
-  gap: 6px 22px;
-  margin: 8px -5px 2px;
-  padding: 5px;
-  max-height: max(124px, calc(var(--panel-height) - 225px));
+#move-list {
+  max-height: max(100px, calc(var(--panel-height) - 246px));
   overflow-y: auto;
   scrollbar-width: thin;
-  scroll-padding: 5px;
-  scroll-snap-type: y proximity;
-  font-size: 13px;
+  padding: 4px;
+  margin-inline: -4px;
 }
-.wide #slots {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: repeat(6, max-content);
-  grid-auto-flow: column;
+#bindings:has(#toggle-touch:not([hidden])) #move-list {
+  max-height: max(90px, calc(var(--panel-height) - 288px));
 }
-#slots > div {
-  scroll-snap-align: start;
-  display: grid;
-  grid-template-columns: minmax(58px, 1fr) repeat(2, minmax(0, 1.25fr));
-  align-items: center;
+#move-list dd {
   gap: 5px;
 }
-#slots > div > span {
-  display: flex;
+#move-list dd > span {
   align-items: center;
-  border-radius: 7px;
-  background: var(--line);
   min-width: 0;
 }
-#slots button {
+#move-list button {
+  padding: 4px;
+  border-radius: 5px;
+  min-width: 20px;
+  min-height: 26px;
+}
+#move-list [data-control] {
   min-width: 0;
-  padding: 6px 3px;
-  border-radius: 7px;
-  font-size: 12px;
-  color: var(--subtle);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-#slots [data-control] {
-  flex: 1;
-}
-#slots [data-control] + button {
-  padding-inline: 6px;
-}
-#slots svg {
-  display: block;
-  margin: auto;
-  height: 15px;
-  max-width: 100%;
-}
-#slots [data-control]:not([title='Unassigned']) {
   color: var(--foreground);
 }
-#slots button:hover,
-#edit-actions button:hover,
-#rebind:hover {
+#move-list [title='Unassigned'] {
+  background: var(--line);
+  color: var(--subtle);
+  padding-inline: 7px;
+}
+#move-list button + button {
+  font-size: 15px;
+  color: var(--subtle);
+  padding: 2px;
+}
+@media (hover: hover) {
+  #move-list dd:not(:hover, :focus-within) button + button {
+    opacity: 0;
+  }
+}
+#move-list button:hover,
+#edit-actions button:enabled:hover,
+#bookmark-step div button:hover {
   background: var(--track);
 }
-#slots button[aria-pressed='true'] {
+#move-list [aria-pressed='true'] {
   outline: 2px solid #ed3c51;
   outline-offset: 0;
 }
-#edit-actions:not([hidden]) {
+#edit-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 0 0;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
   font-size: 12px;
   color: var(--subtle);
 }
-#edit-actions button:focus-visible {
-  outline-offset: 1px;
-}
 #edit-actions span {
-  margin-right: auto;
+  flex: 1 1 185px;
 }
-#edit-actions button + button {
-  background: #c62841;
+#edit-actions button,
+#bookmark-step div button,
+#bookmark-step a {
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: var(--line);
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--foreground);
+  outline-offset: 2px;
+}
+#edit-actions button + button,
+#bookmark-step a {
+  background: #cd233e;
   color: white;
+  padding-inline: 20px;
+}
+#edit-actions button + button:enabled:hover,
+#bookmark-step a:hover {
+  background: #e02743;
+}
+#edit-actions button:disabled {
+  background: var(--line);
+  color: var(--subtle);
+  opacity: 0.55;
+  cursor: default;
+}
+#bindings:has(#bookmark-step:not([hidden])) #toggle-touch {
+  display: none;
+}
+#bookmark-step:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  margin: 0 auto;
+  max-width: 475px;
+  line-height: 1.5;
+}
+.wide #bookmark-step {
+  min-height: min(var(--editor-height), calc(var(--panel-height) - 215px));
+  padding-top: 12px;
+}
+#bookmark-step h3 {
+  margin: 0;
+  font-size: 20px;
+  letter-spacing: -0.035em;
+  outline: none;
+}
+#bookmark-step p {
+  color: var(--subtle);
+  margin: 6px 0 18px;
+}
+#bookmark-step > div {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 18px;
+  align-items: center;
+  font-size: 13px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+#bookmark-step > div :is(button, a) {
+  width: 120px;
+  min-height: 39px;
+  font-size: 13px;
+}
+#bookmark-step a {
+  text-decoration: none;
+  cursor: grab;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+}
+#bookmark-step a::before {
+  content: '';
+  width: 12px;
+  height: 18px;
+  background: radial-gradient(circle, currentColor 1.3px, transparent 1.6px) 0 0 / 6px 6px;
+}
+#bookmark-step > button {
+  align-self: flex-start;
+  padding-block: 6px;
+  color: var(--subtle);
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#bookmark-step > button:hover {
+  color: var(--foreground);
+}
+#surface:not(.wide) #bookmark-step {
+  font-size: 12px;
+  line-height: 1.4;
+}
+#surface:not(.wide) #bookmark-step h3 {
+  font-size: 17px;
+}
+#surface:not(.wide) #bookmark-step > div {
+  grid-template-columns: 95px 1fr;
+  gap: 12px;
+  font-size: 12px;
+  padding: 9px 0;
+}
+#surface:not(.wide) #bookmark-step > div :is(button, a) {
+  padding-inline: 6px;
+  width: 95px;
+  font-size: 12px;
+}
+#bookmark-step [role='status']:empty {
+  display: none;
+}
+#bookmark-step textarea {
+  width: 100%;
+  resize: vertical;
+  padding: 8px;
+  border-radius: 6px;
+  font-size: 12px;
 }
 
 #debug-legend:not([hidden]) {

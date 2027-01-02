@@ -1,3 +1,4 @@
+import { decodeControls } from './bookmarklet'
 import { CharacterRuntime } from './runtime'
 import type { Action } from './controller'
 
@@ -112,6 +113,8 @@ if (script?.hasAttribute('data-hornet')) {
 if (script?.hasAttribute('data-hornet-bookmark') && !document.querySelector(tag)) {
   const toy = document.createElement(tag) as HornetCharacter
   toy.dataset.hornetBookmark = ''
+  const controls = decodeControls(script.getAttribute('data-hornet-controls'))
+  if (controls) toy.runtime.inputs.bindings = controls
   toy.size = 0.8
   toy.setAttribute('playground', 'body')
   document.body.append(toy)

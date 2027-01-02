@@ -1,10 +1,9 @@
 import { get, startDemo } from './shell'
 import { progressiveBlur } from '../../src/ui/blur'
-import { homepage } from '../../package.json'
+import { bookmarkURL, gameURL } from '../../src/bookmarklet'
 
 for (const dialog of document.querySelectorAll('dialog')) progressiveBlur(dialog)
 const game = await startDemo()
-const gameURL = homepage + 'dist/hornet.js'
 const bookmark = get<HTMLAnchorElement>('bookmark')
 let timeout = 0
 function notice(text: string) {
@@ -14,25 +13,15 @@ function notice(text: string) {
   timeout = window.setTimeout(() => (target.textContent = ''), 2700)
 }
 
-// Keep the saved URL independent of the target site's paths and any page scripts.
-// Only remove our own instance. A repeated click while the script loads does nothing.
-const loader = `(()=>{
-  const toy=document.querySelector('hornet-character[data-hornet-bookmark]');
-  if(toy){toy.remove();return}
-  if(document.querySelector('hornet-character,script[data-hornet-bookmark]'))return;
-  const s=document.createElement('script');
-  s.dataset.hornetBookmark='';
-  s.src=${JSON.stringify(gameURL)};
-  s.onload=()=>s.remove();
-  s.onerror=()=>{s.remove();alert('Hornet could not load here. Try another page or the browser extension.')};
-  document.head.append(s)
-})()`
-const bookmarkURL = 'javascript:' + encodeURIComponent(loader.replace(/\n\s*/g, ''))
-bookmark.href = bookmarkURL
+function updateBookmark() {
+  bookmark.href = bookmarkURL(game.runtime.inputs.bindings)
+}
+updateBookmark()
+game.addEventListener('silk-controls', updateBookmark)
 get('snippet').textContent = `<script defer src="${gameURL}" data-hornet="main"></script>`
 for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy]')) {
   button.onclick = async () => {
-    const code = button.dataset.copy === 'bookmark' ? bookmarkURL : get('snippet').textContent!
+    const code = button.dataset.copy === 'bookmark' ? bookmark.href : get('snippet').textContent!
     try {
       await navigator.clipboard.writeText(code)
       notice(button.dataset.copy === 'bookmark' ? 'Bookmarklet copied' : 'Embed code copied')

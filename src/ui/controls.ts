@@ -43,14 +43,13 @@ export function padBinding(code: string, label: string): Binding {
   return { label, gamepad: { button: code as (typeof padButtons)[number] } }
 }
 
-export function inputName(code: string, padName: string, compact = false) {
+export function inputName(code: string, padName: string) {
   if (code.includes(':')) {
     const [stick, direction] = code.split(':')
     return (stick === 'ls' ? 'L' : 'R') + ' stick ' + direction
   }
   const binding = padName ? padBinding(code, 'Input') : { label: 'Input', code }
   const action = describeControls([binding], device(padName)).actions[0]
-  if (compact && code.startsWith('Arrow')) return action.inputs[0].legend
   return action.available
     ? action.instruction.replace(/ button$/, '')
     : action.inputs[0]?.name || code
@@ -163,19 +162,20 @@ export function createDiagram(
   return { show, hide }
 }
 
-export function renderList(list: HTMLDListElement, padName: string, light: boolean, map: Bindings) {
+export function renderList(
+  list: HTMLDListElement,
+  padName: string,
+  light: boolean,
+  map: Bindings,
+  slot: (action: Control, index: number, cap: Node | string) => HTMLElement,
+) {
   const pad = !!padName
   const options = theme(padName, light)
   function badge(binding: Binding) {
     const { inputs, instruction, available } = describeControls([binding], options).actions[0]
     if (!available) return inputs.map((input) => input.name).join(' or ')
-    // Show one cap for identical legends (left and right Shift), but announce both.
-    const key =
-      binding.anyOf && inputs.every((i) => i.legend === inputs[0].legend)
-        ? { label: binding.label, code: inputs[0].id }
-        : binding
     const el = document.createElement('span')
-    const svg = renderSvg([key], {
+    const svg = renderSvg([binding], {
       ...options,
       mode: 'list',
       labels: false,
@@ -206,19 +206,6 @@ export function renderList(list: HTMLDListElement, padName: string, light: boole
       ),
     ]
   }
-  function directions(first: Action, second: Action) {
-    if (pad)
-      return [
-        badge({ label: first, gamepad: { stick: 'left' } }),
-        'or',
-        ...buttons(first),
-        ...buttons(second),
-      ]
-    return map[first].codes.flatMap((code, i) => {
-      const pair = badge({ label: first, codes: [code, map[second].codes[i]] })
-      return i ? ['or', pair] : [pair]
-    })
-  }
   function chord(action: Action) {
     const down = buttons('down')
     const other = buttons(action)
@@ -239,20 +226,26 @@ export function renderList(list: HTMLDListElement, padName: string, light: boole
     list.append(pair)
   }
   list.replaceChildren()
-  if (grouped) row('Run', directions('left', 'right'))
-  else for (const id of directionKeys) row(labels[id], buttons(id))
-  const walk = buttons('walk')
-  if (walk.length) row(labels.walk, walk, 'Hold while moving')
-  row('Jump / double jump', buttons('jump'), 'Hold again to glide')
+  const hints: Partial<Record<Control, string>> = {
+    up: 'Climb or aim up',
+    down: 'Let go or aim down',
+    walk: 'Hold while moving',
+    jump: 'Press again to double jump',
+    dash: 'Hold to sprint',
+    menu: 'Or click Hornet',
+  }
+  for (const id of actions) {
+    const codes = map[id][pad ? 'buttons' : 'codes']
+    const inputs = codes.map((code, index) => {
+      const cap = code.includes(':')
+        ? inputName(code, padName)
+        : badge(pad ? padBinding(code, id) : { label: labels[id], code })
+      return slot(id, index, cap)
+    })
+    if (codes.length < 2) inputs.push(slot(id, codes.length, codes.length ? '+' : 'Unassigned'))
+    row(labels[id], inputs, hints[id])
+  }
   row('Drop through', chord('jump'))
-  row(labels.dash, buttons('dash'), 'Hold to sprint')
-  if (grouped) row('Climb / let go', directions('up', 'down'), 'Dash into a wall to scramble')
-  row('Slash / aim', buttons('attack'))
   row('Pogo in air', chord('attack'))
-  row(labels.clawline, buttons('clawline'))
   row('Silk Soar', chord('clawline'), 'Hold to launch. Jump to flip out.')
-  row(labels.bind, buttons('bind'))
-  row(labels.taunt, buttons('taunt'))
-  const menu = buttons('menu')
-  row(labels.menu, menu.length ? menu : ['Click Hornet'])
 }

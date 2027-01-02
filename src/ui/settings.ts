@@ -1,4 +1,5 @@
 import { debugColors } from '../render/debug'
+import { bookmarkStep } from './bookmark-step'
 import { bindingEditor } from './rebind'
 import { saveSound } from '../input/preferences'
 import { owner } from '../input/bindings'
@@ -61,22 +62,48 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
     section.role = 'tabpanel'
     section.setAttribute('aria-labelledby', id)
   }
-  const heading = make('div', bindings, 'device-row')
+  const inputs = make('div', bindings, 'control-editor')
+  const step = make('div', bindings, 'bookmark-step')
+  const heading = make('div', inputs, 'device-row')
   const device = make('small', heading, 'device')
   device.setAttribute('aria-live', 'polite')
   const switchView = make('button', heading, 'switch-view')
-  const rebind = make('button', heading, 'rebind', 'Rebind')
-  const diagram = make('div', bindings, 'diagram')
-  const list = make('dl', bindings, 'move-list')
-  const editor = bindingEditor(host, make('div', bindings, 'editor'), rebind, () => {
-    list.replaceChildren()
+  const diagram = make('div', inputs, 'diagram')
+  const list = make('dl', inputs, 'move-list')
+  const showBookmark = bookmarkStep(step, backToControls, position)
+  function backToControls() {
+    step.hidden = true
+    panel.scrollTop = 0
     position()
-  })
+    input('controls').focus({ preventScroll: true })
+  }
+  let choosingDirection = false
+  const editor = bindingEditor(
+    host,
+    make('div', inputs, 'edit-actions'),
+    () => {
+      list.replaceChildren()
+      position()
+    },
+    (slot) => {
+      choosingDirection = true
+      position()
+      list.querySelector<HTMLButtonElement>('[data-slot="' + slot + '"]')?.focus()
+    },
+    (persisted) => {
+      // Keep the tabs and footer in place while the editor is replaced.
+      step.style.setProperty('--editor-height', bindings.offsetHeight + 'px')
+      panel.scrollTop = 0
+      showBookmark(host.inputs.bindings, persisted)
+    },
+  )
   switchView.setAttribute('aria-controls', 'diagram move-list')
   const preferences = host.preferences
   const viewer = createDiagram(diagram, editor.callbacks)
   switchView.onclick = () => {
-    preferences.save({ preferList: !preferences.values.preferList })
+    editor.stop()
+    preferences.save({ preferList: !(choosingDirection || !!preferences.values.preferList) })
+    choosingDirection = false
     position()
   }
   const footer = make('footer', panel)
@@ -204,6 +231,7 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
   function controls() {
     if (bindings.hidden) return
     editor.stop()
+    choosingDirection = false
     device.textContent = host.padName ? 'Gamepad · ' + host.padName : 'Keyboard'
     // Build keycaps only on demand. A device change invalidates the previous list.
     list.replaceChildren()
@@ -211,7 +239,8 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
   }
   function selectTab(showControls: boolean) {
     editor.stop()
-    input('panel').scrollTop = 0
+    step.hidden = true
+    panel.scrollTop = 0
     input('controls').tabIndex = showControls ? 0 : -1
     input('options').tabIndex = showControls ? -1 : 0
     input('config').hidden = showControls
@@ -299,17 +328,18 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
       beside >= diagramMin ? beside : room >= 410 ? width - 26 : 0,
     )
     let wide = !bindings.hidden && available >= diagramMin
-    const preferList = preferences.values.preferList
-    if (wide && !preferList && !editor.active)
-      wide = viewer.show(host.padName, surface.classList.contains('light'), host.inputs.bindings)
+    const preferList = choosingDirection || !!preferences.values.preferList
+    inputs.hidden = !step.hidden
+    if (wide && !preferList && step.hidden)
+      wide = viewer.show(host.padName, surface.classList.contains('light'), editor.map)
     else viewer.hide()
-    if (!bindings.hidden) {
-      switchView.hidden = !wide || editor.active
+    if (!bindings.hidden && step.hidden) {
+      switchView.hidden = !wide
       switchView.textContent = preferList ? 'Diagram' : 'Move list'
-      diagram.hidden = !wide || preferList || editor.active
-      list.hidden = !diagram.hidden || editor.active
+      diagram.hidden = !wide || preferList
+      list.hidden = !diagram.hidden
       if (!list.hidden && !list.childElementCount)
-        renderList(list, host.padName, surface.classList.contains('light'), host.inputs.bindings)
+        renderList(list, host.padName, surface.classList.contains('light'), editor.map, editor.slot)
     }
     surface.classList.toggle('wide', wide)
     surface.style.width = wide ? Math.min(available, 670) + 'px' : ''
@@ -319,7 +349,10 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
     panel.style.maxHeight = (vertical ? room - gap - edge : height - edge * 2) + 'px'
     // Keep the selection, prompt and confirmation in view on small screens.
     panel.style.setProperty('--panel-height', panel.style.maxHeight)
-    footer.hidden = editor.active && parseFloat(panel.style.maxHeight) < (wide ? 510 : 750)
+    footer.hidden =
+      !bindings.hidden &&
+      (!step.hidden || !list.hidden) &&
+      parseFloat(panel.style.maxHeight) < (wide ? 615 : 875)
     const h = panel.offsetHeight
     const x = side ? (right >= left ? r.right + gap : left - w - gap) : cx - w / 2
     const y = vertical ? (above ? r.top - gap - h : r.bottom + gap) : cy - h / 2
@@ -329,7 +362,8 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
   }
   function close() {
     if (!dialog.open) return
-    editor.stop()
+    step.hidden = true
+    editor.discard()
     viewer.hide()
     root.prepend(canvas)
     dialog.close()
@@ -341,7 +375,8 @@ export function settings(host: CharacterRuntime, root: ShadowRoot, canvas: HTMLC
   trigger.onclick = () => open()
   dialog.oncancel = (e) => {
     e.preventDefault()
-    if (!editor.escape()) close()
+    if (!step.hidden) backToControls()
+    else if (!editor.escape()) close()
   }
   dialog.onclick = (e) => {
     if (e.target === dialog) close()
